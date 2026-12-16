@@ -7,12 +7,14 @@ import ScreenTitle from '../../components/ScreenTitle';
 import { useRiddles } from '../../hooks/useRiddles';
 import { useFavorites } from '../../hooks/useFavorites';
 import { useStreak } from '../../hooks/useStreak';
+import { useRewards } from '../../hooks/useRewards';
 import { Riddle } from '../../constants/types';
 
 export default function HomeScreen() {
   const { getDailyRiddle, getRandomRiddle, totalCount } = useRiddles();
   const { toggleFavorite, isFavorite } = useFavorites();
   const { streak, recordToday } = useStreak();
+  const { advanceRiddle } = useRewards();
   const { top } = useSafeAreaInsets();
 
   const dailyRiddle = getDailyRiddle();
@@ -25,6 +27,7 @@ export default function HomeScreen() {
 
   const nextRiddle = useCallback(() => {
     recordToday();
+    void advanceRiddle(currentRiddle.id);
     const roundStart = historyIndex + 1 - position;
     const round = history.slice(roundStart, roundStart + totalCount);
     let next: Riddle;
@@ -40,14 +43,14 @@ export default function HomeScreen() {
     const newHistory = [...history.slice(0, historyIndex + 1), next];
     setHistory(newHistory);
     setHistoryIndex(newHistory.length - 1);
-  }, [currentRiddle.id, getRandomRiddle, history, historyIndex, position, recordToday, totalCount]);
+  }, [advanceRiddle, currentRiddle.id, getRandomRiddle, history, historyIndex, position, recordToday, totalCount]);
 
   const prevRiddle = useCallback(() => {
     if (canGoBack) setHistoryIndex(i => i - 1);
   }, [canGoBack]);
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={[styles.header, { paddingTop: top + 12 }]}>
         <ScreenTitle style={styles.title}>Connor's{'\n'}Riddle Maker</ScreenTitle>
         <View style={styles.streakBox}>

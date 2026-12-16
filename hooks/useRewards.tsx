@@ -1,0 +1,262 @@
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import type { PropsWithChildren } from 'react';
+import { Platform } from 'react-native';
+import {
+  companionIds, decorationIds, isCompanion, jackpotPoints, prizes, riddlePoints, rollWheelPoints, wheelPrizes,
+} from '../constants/Rewards';
+import type { CompanionId, DecorationId, PrizeId, ShopPrize } from '../constants/Rewards';
+import { challengeInterval, challengeRiddles, challengesById } from '../constants/Challenges';
+import type { Riddle } from '../constants/types';
+import { matchesRiddleAnswer } from '../utils/riddleAnswers';
+import { riddleScoringId } from '../utils/riddleIdentity';
+import { getItem, setItem } from './storage';
+
+const STORAGE_KEY = 'riddle-rewards';
+const PLAYGROUND_STORAGE_KEY = 'riddle-rewards-playground';
+
+interface Rewards {
+  balance: number;
+  tokens: number;
+  freeSpins: number;
+  lastSpin: number | null;
+  activeChallengeId: string | null;
+  riddlesUntilChallenge: number | null;
+  advancedRiddles: string[];
+  rewardedRiddles: string[];
+  revealedRiddles: string[];
+  owned: PrizeId[];
+  active: DecorationId;
+  companion: CompanionId | null;
+}
+
+const initialRewards: Rewards = {
+  balance: 0, rewardedRiddles: [], revealedRiddles: [], owned: ['classic'], active: 'classic', companion: null,
+  tokens: 0, freeSpins: 0, lastSpin: null, activeChallengeId: null, riddlesUntilChallenge: null, advancedRiddles: [],
+};
+const playgroundStart: Rewards = { ...initialRewards, balance: 3000, tokens: 10 };
+
+type UpdateStatus = 'saved' | 'unchanged' | 'failed';
+type GuessResult = { status: 'correct'; points: number } | { status: 'incorrect' | 'failed' };
+
+interface RewardsContextValue {
+  rewards: Rewards;
+  ready: boolean;
+  saveFailed: boolean;
+  playground: boolean;
+  checkGuess: (riddle: Riddle, guess: string) => Promise<GuessResult>;
+  revealWithoutPoints: (riddleId: string) => Promise<boolean>;
+  advanceRiddle: (riddleId: string) => Promise<UpdateStatus>;
+  finishChallenge: () => Promise<UpdateStatus>;
+  spinWheel: (testJackpot?: boolean) => Promise<number | null>;
+  resetPlayground: () => Promise<UpdateStatus>;
+  equipPrize: (id: PrizeId) => Promise<boolean>;
+  hideCompanion: () => Promise<boolean>;
+}
+
+const RewardsContext = createContext<RewardsContextValue | null>(null);
+
+function savedIds(value: unknown): string[] {
+  return Array.isArray(value) ? [...new Set(value.filter((id): id is string => typeof id === 'string').map(riddleScoringId))] : [];
+}
+
+async function loadRewards(storageKey: string, fallback: Rewards): Promise<Rewards> {
+  const saved = await getItem(storageKey);
+  if (!saved) return fallback;
+
+  try {
+    const data = JSON.parse(saved);
+    const savedPrizes = Array.isArray(data?.owned) ? data.owned : [];
+    const owned = [...decorationIds, ...companionIds].filter(id => id === 'classic' || savedPrizes.includes(id));
+    return {
+      balance: Number.isSafeInteger(data?.balance) && data.balance >= 0 ? data.balance : 0,
+      tokens: Number.isSafeInteger(data?.tokens) && data.tokens >= 0 ? data.tokens : 0,
+      freeSpins: Number.isSafeInteger(data?.freeSpins) && data.freeSpins >= 0 ? data.freeSpins : 0,
+      lastSpin: wheelPrizes.includes(data?.lastSpin) ? data.lastSpin : null,
+      activeChallengeId: challengesById.has(data?.activeChallengeId) ? data.activeChallengeId : null,
+      riddlesUntilChallenge: Number.isInteger(data?.riddlesUntilChallenge) && data.riddlesUntilChallenge >= 1
+        && data.riddlesUntilChallenge <= 20 ? data.riddlesUntilChallenge : null,
+      advancedRiddles: savedIds(data?.advancedRiddles),
+      rewardedRiddles: savedIds(data?.rewardedRiddles),
+      revealedRiddles: savedIds(data?.revealedRiddles),
+      owned,
+      active: decorationIds.find(id => id === data?.active && owned.includes(id)) ?? 'classic',
+      companion: companionIds.find(id => id === data?.companion && owned.includes(id)) ?? null,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function RewardsProvider({ children, playground = false }: PropsWithChildren<{ playground?: boolean }>) {
+  const storageKey = playground ? PLAYGROUND_STORAGE_KEY : STORAGE_KEY;
+  const startingRewards = playground ? playgroundStart : initialRewards;
+  const [rewards, setRewards] = useState(startingRewards);
+  const [ready, setReady] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const pending = useRef<Promise<Rewards> | null>(null);
+
+  useEffect(() => {
+    pending.current ??= loadRewards(storageKey, startingRewards);
+    void pending.current.then(data => {
+      setRewards(data);
+      setReady(true);
+    });
+  }, [startingRewards, storageKey]);
+
+  function updateRewards(change: (current: Rewards) => Rewards): Promise<UpdateStatus> {
+    const update = (pending.current ?? loadRewards(storageKey, startingRewards)).then(async (previous): Promise<{
+      data: Rewards;
+      status: UpdateStatus;
+    }> => {
+      async function saveChange(current: Rewards): Promise<{ data: Rewards; status: UpdateStatus }> {
+        try {
+          const next = change(current);
+          if (next === current) {
+            if (current !== previous) setRewards(current);
+            return { data: current, status: 'unchanged' };
+          }
+          await setItem(storageKey, JSON.stringify(next));
+          setRewards(next);
+          setSaveFailed(false);
+          return { data: next, status: 'saved' };
+        } catch {
+          setSaveFailed(true);
+          return { data: current, status: 'failed' };
+        }
+      }
+
+      if (Platform.OS !== 'web') return saveChange(previous);
+
+      // Two browser tabs must read the latest save inside the same reward lock.
+      const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+      const syncAndSave = async () => saveChange(await loadRewards(storageKey, previous));
+      try {
+        return locks ? await locks.request(storageKey, syncAndSave) : await syncAndSave();
+      } catch {
+        setSaveFailed(true);
+        return { data: previous, status: 'failed' };
+      }
+    });
+    pending.current = update.then(result => result.data);
+    return update.then(result => result.status);
+  }
+
+  async function checkGuess(riddle: Riddle, guess: string): Promise<GuessResult> {
+    const challenge = challengesById.get(riddle.id);
+    if (!matchesRiddleAnswer(guess, challenge ?? riddle, Boolean(challenge))) return { status: 'incorrect' };
+
+    const id = riddleScoringId(riddle.id);
+    const points = challenge ? 0 : riddlePoints[riddle.difficulty];
+    const status = await updateRewards(current => {
+      if ((challenge && current.activeChallengeId !== id)
+        || current.rewardedRiddles.includes(id) || current.revealedRiddles.includes(id)) {
+        return current;
+      }
+      return {
+        ...current,
+        balance: current.balance + points,
+        tokens: current.tokens + (challenge ? 1 : 0),
+        rewardedRiddles: [...current.rewardedRiddles, id],
+      };
+    });
+    if (status === 'failed') return { status };
+    return { status: 'correct', points: status === 'saved' ? points : 0 };
+  }
+
+  async function revealWithoutPoints(riddleId: string): Promise<boolean> {
+    const id = riddleScoringId(riddleId);
+    const status = await updateRewards(current => {
+      if (current.revealedRiddles.includes(id) || current.rewardedRiddles.includes(id)) return current;
+      return { ...current, revealedRiddles: [...current.revealedRiddles, id] };
+    });
+    return status !== 'failed';
+  }
+
+  function advanceRiddle(riddleId: string) {
+    const id = riddleScoringId(riddleId);
+    return updateRewards(current => {
+      if (current.activeChallengeId || current.advancedRiddles.includes(id)) return current;
+      const remaining = (current.riddlesUntilChallenge ?? challengeInterval()) - 1;
+      const advancedRiddles = [...current.advancedRiddles, id];
+      if (remaining > 0) return { ...current, advancedRiddles, riddlesUntilChallenge: remaining };
+
+      const available = challengeRiddles.filter(riddle => !current.rewardedRiddles.includes(riddle.id)
+        && !current.revealedRiddles.includes(riddle.id));
+      const challenge = available[Math.floor(Math.random() * available.length)];
+      return {
+        ...current, advancedRiddles, activeChallengeId: challenge?.id ?? null, riddlesUntilChallenge: challengeInterval(),
+      };
+    });
+  }
+
+  function finishChallenge() {
+    return updateRewards(current => {
+      const id = current.activeChallengeId;
+      if (!id || (!current.rewardedRiddles.includes(id) && !current.revealedRiddles.includes(id))) return current;
+      return { ...current, activeChallengeId: null };
+    });
+  }
+
+  async function spinWheel(testJackpot = false): Promise<number | null> {
+    let points: number | null = null;
+    const status = await updateRewards(current => {
+      const useFreeSpin = current.freeSpins > 0;
+      if (!useFreeSpin && current.tokens === 0) return current;
+
+      points = playground && testJackpot ? jackpotPoints : rollWheelPoints();
+      return {
+        ...current,
+        tokens: current.tokens - (useFreeSpin ? 0 : 1),
+        freeSpins: current.freeSpins - (useFreeSpin ? 1 : 0) + (points === jackpotPoints ? 1 : 0),
+        balance: current.balance + points,
+        lastSpin: points,
+      };
+    });
+    return status === 'saved' ? points : null;
+  }
+
+  function resetPlayground() {
+    if (!playground) return Promise.resolve<UpdateStatus>('unchanged');
+    return updateRewards(() => playgroundStart);
+  }
+
+  async function equipPrize(id: PrizeId): Promise<boolean> {
+    const status = await updateRewards(current => {
+      if (current.active === id || current.companion === id) return current;
+      const equipment = isCompanion(id) ? { companion: id } : { active: id };
+      if (current.owned.includes(id)) return { ...current, ...equipment };
+
+      const prize: ShopPrize = prizes[id];
+      const wallet = prize.currency === 'tokens' ? 'tokens' : 'balance';
+      if (current[wallet] < prize.cost) return current;
+
+      return {
+        ...current,
+        [wallet]: current[wallet] - prize.cost,
+        owned: [...current.owned, id],
+        ...equipment,
+      };
+    });
+    return status === 'saved';
+  }
+
+  async function hideCompanion(): Promise<boolean> {
+    const status = await updateRewards(current => current.companion ? { ...current, companion: null } : current);
+    return status === 'saved';
+  }
+
+  return (
+    <RewardsContext.Provider value={{
+      rewards, ready, saveFailed, playground, checkGuess, revealWithoutPoints, equipPrize, hideCompanion,
+      advanceRiddle, finishChallenge, spinWheel, resetPlayground,
+    }}>
+      {children}
+    </RewardsContext.Provider>
+  );
+}
+
+export function useRewards() {
+  const context = useContext(RewardsContext);
+  if (!context) throw new Error('useRewards requires a RewardsProvider');
+  return context;
+}

@@ -1,20 +1,20 @@
-import React, { useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   Pressable,
+  TextInput,
+  Animated,
+  Platform,
 } from 'react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-  interpolate,
-  Extrapolation,
-} from 'react-native-reanimated';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Riddle } from '../constants/types';
 import { categoryColors } from '../constants/Colors';
+import { decorations, riddlePoints } from '../constants/Rewards';
+import { useRewards } from '../hooks/useRewards';
+import { useSpeechInput } from '../hooks/useSpeechInput';
+import { riddleScoringId } from '../utils/riddleIdentity';
 
 const hintAccent = '#6B21A8';
 
@@ -23,62 +23,143 @@ interface Props {
   onFavorite?: () => void;
   isFavorite?: boolean;
   onReveal?: () => void;
+  challenge?: boolean;
 }
 
-export default function RiddleCard({ riddle, onFavorite, isFavorite, onReveal }: Props) {
+export default function RiddleCard({ riddle, onFavorite, isFavorite, onReveal, challenge = false }: Props) {
+  const { rewards, checkGuess, revealWithoutPoints } = useRewards();
   const [revealed, setRevealed] = useState(false);
   const [hintsShown, setHintsShown] = useState(0);
-  const flip = useSharedValue(0);
+  const [earnedPoints, setEarnedPoints] = useState<number | null>(null);
+  const [guess, setGuess] = useState('');
+  const [feedback, setFeedback] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const submitPending = useRef(false);
+  const faceOpacity = useRef(new Animated.Value(1)).current;
+  const decoration = decorations[rewards.active];
+  const scoringId = riddleScoringId(riddle.id);
+  const alreadyEarned = rewards.rewardedRiddles.includes(scoringId);
+  const canEarn = !alreadyEarned && !rewards.revealedRiddles.includes(scoringId);
+  const showAnswer = revealed || (challenge && !canEarn);
+  const points = riddlePoints[riddle.difficulty];
+  const pointsLabel = challenge ? '+1 token' : canEarn ? `+${points} pts` : 'Practice · 0 pts';
 
-  const frontStyle = useAnimatedStyle(() => ({
-    transform: [
-      { perspective: 1000 },
-      { rotateY: `${interpolate(flip.value, [0, 1], [0, 180], Extrapolation.CLAMP)}deg` },
-    ],
-    backfaceVisibility: 'hidden',
-  }));
+  function updateGuess(text: string) {
+    setGuess(text);
+    setFeedback('');
+  }
 
-  const backStyle = useAnimatedStyle(() => ({
-    transform: [
-      { perspective: 1000 },
-      { rotateY: `${interpolate(flip.value, [0, 1], [180, 360], Extrapolation.CLAMP)}deg` },
-    ],
-    backfaceVisibility: 'hidden',
-  }));
+  const speech = useSpeechInput(updateGuess);
+  const micLabel = {
+    idle: 'Speak your guess',
+    starting: 'Cancel microphone',
+    listening: 'Finish speaking',
+    processing: 'Processing speech',
+  }[speech.phase];
 
-  const revealAnswer = useCallback(() => {
-    flip.value = withSpring(1, { damping: 15, stiffness: 100 });
-    setRevealed(true);
-    onReveal?.();
-  }, [flip, onReveal]);
+  useEffect(() => {
+    if (!revealed) return;
+    const animation = Animated.timing(faceOpacity, {
+      toValue: 1,
+      duration: 160,
+      useNativeDriver: Platform.OS !== 'web',
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [faceOpacity, revealed]);
 
-  const hideAnswer = useCallback(() => {
-    flip.value = withSpring(0, { damping: 15, stiffness: 100 });
-    setRevealed(false);
-    setHintsShown(0);
-  }, [flip]);
+  async function submitAnswer(action: 'check' | 'reveal') {
+    if (submitPending.current || (action === 'check' && !guess.trim())) return;
+    submitPending.current = true;
+    setSubmitting(true);
+    setFeedback('');
 
-  const showHint = useCallback(() => {
-    if (hintsShown < riddle.hints.length) {
-      setHintsShown(h => h + 1);
+    try {
+      speech.stopListening();
+      if (action === 'check') {
+        const result = await checkGuess(riddle, guess);
+        if (result.status === 'incorrect') {
+          setFeedback(challenge ? 'Not quite. Check your spelling and try again.' : 'Not quite. Try again or ask for a hint.');
+          return;
+        }
+        if (result.status !== 'correct') {
+          setFeedback('Couldn’t save your points. Try checking again.');
+          return;
+        }
+        setEarnedPoints(result.points);
+      } else {
+        const saved = await revealWithoutPoints(riddle.id);
+        if (!saved) {
+          setFeedback('Couldn’t save your progress. Try revealing again.');
+          return;
+        }
+        setEarnedPoints(null);
+      }
+
+      faceOpacity.setValue(0.75);
+      setRevealed(true);
+      onReveal?.();
+    } catch (error) {
+      console.warn('Could not open the riddle answer', error);
+      setFeedback('Something went wrong. Try again.');
+    } finally {
+      submitPending.current = false;
+      setSubmitting(false);
     }
-  }, [hintsShown, riddle.hints.length]);
+  }
+
+  function hideAnswer() {
+    setRevealed(false);
+    setGuess('');
+    setFeedback('');
+    setHintsShown(0);
+  }
+
+  function showHint() {
+    setHintsShown(count => Math.min(count + 1, riddle.hints.length));
+  }
 
   const accentColor = categoryColors[riddle.category] ?? '#7C3AED';
+  const cardAccent = decoration.accent ?? accentColor;
   const diffColor =
     riddle.difficulty === 'easy' ? '#22C55E' :
     riddle.difficulty === 'medium' ? '#F59E0B' : '#EF4444';
 
   return (
     <View style={styles.container}>
-      {/* Card — tap only flips when already revealed (to go back) */}
-      <Pressable onPress={revealed ? hideAnswer : undefined}>
-        {/* Front — Question */}
+      {showAnswer ? (
         <Animated.View style={[
           styles.card,
-          revealed && styles.cardOverlay,
-          { borderColor: accentColor },
-          frontStyle,
+          { borderColor: cardAccent, backgroundColor: cardAccent, opacity: faceOpacity },
+        ]}>
+          {onFavorite && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={isFavorite ? 'Remove from Favorites' : 'Save to Favorites'}
+              onPress={onFavorite}
+              hitSlop={12}
+              style={styles.backHeart}
+            >
+              <Text style={styles.heart}>{isFavorite ? '❤️' : '🤍'}</Text>
+            </Pressable>
+          )}
+          <Pressable
+            accessibilityRole={challenge ? undefined : 'button'}
+            accessibilityLabel={`Answer. ${riddle.answer}`}
+            accessibilityHint={challenge ? undefined : 'Returns to the question.'}
+            onPress={challenge ? undefined : hideAnswer}
+            style={styles.answerFace}
+          >
+            <Text style={styles.answerLabel}>Answer</Text>
+            <Text style={styles.answerEmoji}>{riddle.emoji}</Text>
+            <Text style={styles.answer}>{riddle.answer}</Text>
+            {!challenge && <Text style={styles.tapHintBack}>Tap to see the question</Text>}
+          </Pressable>
+        </Animated.View>
+      ) : (
+        <View style={[
+          styles.card,
+          { borderColor: cardAccent, backgroundColor: decoration.background },
         ]}>
           <View style={styles.topRow}>
             <View style={[styles.badge, { backgroundColor: accentColor }]}>
@@ -87,36 +168,23 @@ export default function RiddleCard({ riddle, onFavorite, isFavorite, onReveal }:
             <View style={[styles.badge, { backgroundColor: diffColor }]}>
               <Text style={styles.badgeText}>{riddle.difficulty}</Text>
             </View>
+            <Text style={styles.guessPoints}>{pointsLabel}</Text>
           </View>
-          <Text style={styles.questionMark}>❓</Text>
+          <Text style={styles.questionMark} aria-hidden>{decoration.emoji}</Text>
           <Text style={styles.question}>{riddle.question}</Text>
-        </Animated.View>
+        </View>
+      )}
 
-        {/* Back — Answer */}
-        <Animated.View style={[
-          styles.card,
-          !revealed && styles.cardOverlay,
-          { borderColor: accentColor, backgroundColor: accentColor },
-          backStyle,
-        ]}>
-          <View style={styles.backTopRow}>
-            {onFavorite && (
-              <Pressable onPress={onFavorite} hitSlop={12} style={styles.backHeart}>
-                <Text style={styles.heart}>{isFavorite ? '❤️' : '🤍'}</Text>
-              </Pressable>
-            )}
-          </View>
-          <Text style={styles.answerLabel}>Answer</Text>
-          <Text style={styles.answerEmoji}>{riddle.emoji}</Text>
-          <Text style={styles.answer}>{riddle.answer}</Text>
-          <Text style={styles.tapHintBack}>Tap to flip back</Text>
-        </Animated.View>
-      </Pressable>
+      {showAnswer && (challenge ? alreadyEarned : earnedPoints !== null) && (
+        <Text accessibilityLiveRegion="polite" style={styles.earnedPoints}>
+          {challenge ? 'Correct! +1 token' : earnedPoints ? `Correct! +${earnedPoints} points` : 'Correct!'}
+        </Text>
+      )}
 
       {/* Hints + Reveal — OUTSIDE the card, no flip conflict */}
-      {!revealed && (
+      {!showAnswer && (
         <View style={styles.controls}>
-          {hintsShown > 0 && (
+          {!challenge && hintsShown > 0 && (
             <View style={styles.hints} accessibilityLiveRegion="polite">
               {riddle.hints.slice(0, hintsShown).map((hint, i) => (
                 <View key={i} style={styles.hintPanel}>
@@ -130,26 +198,77 @@ export default function RiddleCard({ riddle, onFavorite, isFavorite, onReveal }:
             </View>
           )}
 
-          {/* Hint button */}
-          {hintsShown < riddle.hints.length && (
-            <Pressable
-              accessibilityRole="button"
-              style={styles.hintBtn}
-              onPress={showHint}
-            >
-              <FontAwesome name="lightbulb-o" color={hintAccent} size={18} aria-hidden />
-              <Text style={styles.hintBtnText}>
-                Show Hint {hintsShown + 1}
-              </Text>
-            </Pressable>
+          <View style={styles.guessRow}>
+            <TextInput
+              accessibilityLabel="Your guess"
+              style={styles.guessInput}
+              placeholder="Type your guess"
+              placeholderTextColor="#6B7280"
+              value={guess}
+              editable={!submitting}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="done"
+              submitBehavior="submit"
+              onChangeText={text => {
+                speech.stopListening();
+                updateGuess(text);
+              }}
+              onSubmitEditing={() => { void submitAnswer('check'); }}
+            />
+            {!challenge && speech.supported && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={micLabel}
+                accessibilityState={{ busy: speech.phase === 'starting' || speech.phase === 'processing' }}
+                disabled={submitting || speech.phase === 'processing'}
+                onPress={speech.toggleListening}
+                style={[styles.speechBtn, speech.phase !== 'idle' && styles.speechBtnActive]}
+              >
+                <FontAwesome
+                  name={speech.phase === 'listening' ? 'stop' : speech.phase === 'idle' ? 'microphone' : 'hourglass-half'}
+                  color={hintAccent}
+                  size={19}
+                  aria-hidden
+                />
+              </Pressable>
+            )}
+          </View>
+          {!!(feedback || speech.speechFeedback) && (
+            <Text accessibilityLiveRegion="polite" style={styles.feedback}>{feedback || speech.speechFeedback}</Text>
           )}
 
-          {/* Reveal answer button */}
+          <View style={styles.buttonRow}>
+            <Pressable
+              accessibilityRole="button"
+              disabled={submitting || !guess.trim()}
+              style={[styles.checkBtn, (submitting || !guess.trim()) && styles.checkBtnDisabled]}
+              onPress={() => { void submitAnswer('check'); }}
+            >
+              <Text style={styles.checkBtnText}>Check Guess</Text>
+            </Pressable>
+            {!challenge && hintsShown < riddle.hints.length && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Show Hint ${hintsShown + 1}`}
+                style={styles.hintBtn}
+                onPress={showHint}
+              >
+                <FontAwesome name="lightbulb-o" color={hintAccent} size={18} aria-hidden />
+                <Text style={styles.hintBtnText}>Hint {hintsShown + 1}</Text>
+              </Pressable>
+            )}
+          </View>
           <Pressable
-            style={[styles.revealBtn, { backgroundColor: accentColor }]}
-            onPress={revealAnswer}
+            accessibilityRole="button"
+            accessibilityHint={canEarn ? 'This riddle becomes practice only.' : undefined}
+            style={styles.revealBtn}
+            disabled={submitting}
+            onPress={() => { void submitAnswer('reveal'); }}
           >
-            <Text style={styles.revealBtnText}>Reveal Answer</Text>
+            <Text style={styles.revealBtnText}>
+              {challenge ? 'Skip and Show Answer' : canEarn ? 'Reveal Without Points' : 'Reveal Answer'}
+            </Text>
           </Pressable>
         </View>
       )}
@@ -167,7 +286,6 @@ const styles = StyleSheet.create({
   },
   card: {
     minHeight: 240,
-    backgroundColor: '#FFFFFF',
     borderRadius: 24,
     borderWidth: 3,
     padding: 18,
@@ -179,27 +297,23 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 6,
   },
-  cardOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-  },
   topRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
     justifyContent: 'space-between',
     alignItems: 'center',
     alignSelf: 'stretch',
     marginBottom: 12,
   },
-  backTopRow: {
-    position: 'absolute',
-    top: 20,
-    right: 20,
-  },
   backHeart: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    zIndex: 1,
     padding: 4,
   },
+  answerFace: { flexGrow: 1, alignSelf: 'stretch', justifyContent: 'center', alignItems: 'center' },
   badge: {
     paddingHorizontal: 12,
     paddingVertical: 4,
@@ -251,7 +365,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: hintAccent,
     borderRadius: 24,
-    paddingHorizontal: 20,
+    paddingHorizontal: 14,
     paddingVertical: 10,
   },
   hintBtnText: {
@@ -259,20 +373,50 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 15,
   },
-  revealBtn: {
+  guessRow: { alignSelf: 'stretch', flexDirection: 'row', gap: 8 },
+  guessInput: {
+    flex: 1, minWidth: 0, minHeight: 48, borderWidth: 2, borderColor: '#DDD6FE',
+    backgroundColor: '#FFFFFF', borderRadius: 16, paddingHorizontal: 14, color: '#1E1B4B', fontSize: 16,
+  },
+  speechBtn: {
+    minWidth: 48, minHeight: 48, borderRadius: 16, justifyContent: 'center', alignItems: 'center',
+    backgroundColor: '#EDE9FE',
+  },
+  speechBtnActive: { backgroundColor: '#DDD6FE' },
+  feedback: { color: '#4B5563', fontSize: 14, textAlign: 'center' },
+  buttonRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  checkBtn: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#7C3AED',
     borderRadius: 24,
-    paddingHorizontal: 28,
-    paddingVertical: 12,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.15,
     shadowRadius: 6,
     elevation: 3,
   },
-  revealBtnText: {
+  checkBtnDisabled: { backgroundColor: '#6B647A', shadowOpacity: 0, elevation: 0 },
+  checkBtnText: {
     color: '#FFF',
     fontWeight: '800',
     fontSize: 16,
+  },
+  guessPoints: {
+    color: '#1E1B4B', backgroundColor: '#FEF3C7',
+    fontSize: 13, fontWeight: '800', borderRadius: 9, paddingHorizontal: 8, paddingVertical: 2,
+  },
+  revealBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
+  revealBtnText: { color: '#6B7280', fontSize: 14, fontWeight: '700' },
+  earnedPoints: {
+    alignSelf: 'center', color: '#92400E', backgroundColor: '#FEF3C7',
+    fontSize: 14, fontWeight: '800', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 6, marginTop: 8,
   },
   answerLabel: {
     fontSize: 16,

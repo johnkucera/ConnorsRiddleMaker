@@ -21,7 +21,7 @@ export default function FavoritesScreen() {
           : `${favorites.length} saved riddle${favorites.length === 1 ? '' : 's'}`}
       </Text>
 
-      <ScrollView contentContainerStyle={styles.list}>
+      <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
         {favoriteRiddles.map(
           riddle =>
             riddle && (

@@ -20,6 +20,7 @@
   {
     "question": "The more you take, the more you leave behind. What am I?",
     "answer": "Footsteps",
+    "acceptedAnswers": ["Foot steps", "Footprints", "Foot prints"],
     "hints": [
       "You make them every time you walk",
       "Look behind you on a sandy beach"
@@ -380,6 +381,7 @@
   {
     "question": "What has a ring but no finger?",
     "answer": "A telephone",
+    "acceptedAnswers": ["Phone", "Cell phone", "Cellphone", "Mobile phone"],
     "hints": [
       "It makes noise when someone wants to talk to you",
       "Almost every house used to have one on the wall"
@@ -830,6 +832,7 @@
   {
     "question": "I have wings but I'm not a bird. I fly but I have no feathers. What am I?",
     "answer": "An airplane",
+    "acceptedAnswers": ["Plane", "Aeroplane", "Air plane"],
     "hints": [
       "People ride inside me",
       "I take you on vacation"
@@ -1856,6 +1859,7 @@
   {
     "question": "Where do astronauts park their spaceships?",
     "answer": "At a parking meteor",
+    "acceptedAnswers": ["At a parking meter"],
     "hints": [
       "Think about where you park a car",
       "Replace one word with a space word"
@@ -3314,6 +3318,7 @@
   {
     "question": "What has four legs and a cushion but isn't alive?",
     "answer": "A couch",
+    "acceptedAnswers": ["Sofa", "Settee"],
     "hints": [
       "You sit on me to watch TV",
       "I'm the biggest piece of furniture in the living room"
@@ -4178,6 +4183,7 @@
   {
     "question": "I light up and display pictures. You watch movies and shows on me. I'm flat and hang on the wall. What am I?",
     "answer": "A TV",
+    "acceptedAnswers": ["Television", "T V"],
     "hints": [
       "Also called a television",
       "You use a remote control to change channels"
@@ -4286,6 +4292,7 @@
   {
     "question": "I'm yellow and I shine but I'm not the sun. You use me to see in the dark and I need batteries to run. What am I?",
     "answer": "A flashlight",
+    "acceptedAnswers": ["Torch", "Flash light"],
     "hints": [
       "You take me camping",
       "I fit in your hand"
@@ -7004,6 +7011,7 @@
   {
     "question": "What runs all day but never gets anywhere?",
     "answer": "A refrigerator",
+    "acceptedAnswers": ["Fridge"],
     "hints": [
       "It 'runs' in your kitchen all the time",
       "It keeps food cold"
@@ -9380,6 +9388,7 @@
   {
     "question": "Where do astronauts leave their spaceships?",
     "answer": "At parking meteors",
+    "acceptedAnswers": ["At parking meters"],
     "hints": [
       "Where you leave your car",
       "Replace 'meter' with a space rock"
@@ -15644,6 +15653,7 @@
   {
     "question": "What comes in pairs, protects your eyes, and helps you see better?",
     "answer": "Glasses",
+    "acceptedAnswers": ["Eyeglasses", "Eye glasses", "Spectacles", "A pair of glasses"],
     "hints": [
       "You wear them on your nose",
       "Some people need them for reading"
@@ -15698,6 +15708,7 @@
   {
     "question": "I bubble, I pop, and I fizz when you shake me. Open my can and I'll spray you \u2014 don't take me! What am I?",
     "answer": "Soda",
+    "acceptedAnswers": ["Pop", "Soda pop", "Soft drink", "Fizzy drink"],
     "hints": [
       "I'm a carbonated drink",
       "Coca-Cola and Pepsi are famous brands"

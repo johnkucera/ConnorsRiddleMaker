@@ -13,6 +13,7 @@ import ScreenTitle from '../../components/ScreenTitle';
 import { useRiddles } from '../../hooks/useRiddles';
 import { useFavorites } from '../../hooks/useFavorites';
 import { useStreak } from '../../hooks/useStreak';
+import { useRewards } from '../../hooks/useRewards';
 import { Category, Difficulty } from '../../constants/types';
 import { categoryColors, categoryIcons } from '../../constants/Colors';
 
@@ -41,6 +42,7 @@ export default function BrowseScreen() {
   } = useRiddles();
   const { toggleFavorite, isFavorite } = useFavorites();
   const { recordToday } = useStreak();
+  const { advanceRiddle } = useRewards();
   const { top } = useSafeAreaInsets();
   const cardScroll = useRef<ScrollView>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -50,6 +52,7 @@ export default function BrowseScreen() {
 
   function moveRiddle(direction: -1 | 1) {
     recordToday();
+    if (direction === 1 && currentRiddle) void advanceRiddle(currentRiddle.id);
     setCurrentIndex(index => (index + direction + riddles.length) % riddles.length);
     cardScroll.current?.scrollTo({ y: 0, animated: false });
   }
@@ -145,7 +148,12 @@ export default function BrowseScreen() {
       </View>
 
       {/* Riddle */}
-      <ScrollView ref={cardScroll} style={styles.cardScroll} contentContainerStyle={styles.cardArea}>
+      <ScrollView
+        ref={cardScroll}
+        style={styles.cardScroll}
+        contentContainerStyle={styles.cardArea}
+        keyboardShouldPersistTaps="handled"
+      >
         {currentRiddle ? (
           <RiddleCard
             key={currentRiddle.id}

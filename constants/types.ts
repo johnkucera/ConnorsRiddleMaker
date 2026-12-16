@@ -2,6 +2,7 @@ export interface Riddle {
   id: string;
   question: string;
   answer: string;
+  acceptedAnswers?: string[];
   hints: string[];
   distractors: string[];
   category: Category;
