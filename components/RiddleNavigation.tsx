@@ -3,25 +3,32 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 interface Props {
   nextLabel: string;
-  onNext: () => void;
+  onNext?: () => void;
   onPrevious?: () => void;
+  position: number;
+  total: number;
 }
 
-export default function RiddleNavigation({ nextLabel, onNext, onPrevious }: Props) {
+export default function RiddleNavigation({ nextLabel, onNext, onPrevious, position, total }: Props) {
   return (
     <View style={styles.container}>
-      <Pressable accessibilityRole="button" style={styles.next} onPress={onNext}>
-        <Text style={styles.nextText}>{nextLabel}</Text>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        aria-hidden={!onPrevious}
-        disabled={!onPrevious}
-        style={[styles.previous, !onPrevious && styles.hidden]}
-        onPress={onPrevious}
-      >
-        <Text style={styles.previousText}>← Previous Riddle</Text>
-      </Pressable>
+      {onNext && (
+        <>
+          <Pressable accessibilityRole="button" style={styles.next} onPress={onNext}>
+            <Text style={styles.nextText}>{nextLabel}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            aria-hidden={!onPrevious}
+            disabled={!onPrevious}
+            style={[styles.previous, !onPrevious && styles.hidden]}
+            onPress={onPrevious}
+          >
+            <Text style={styles.previousText}>← Previous Riddle</Text>
+          </Pressable>
+        </>
+      )}
+      <Text accessibilityLiveRegion="polite" style={styles.position}>Riddle {position} of {total}</Text>
     </View>
   );
 }
@@ -53,5 +60,6 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   previousText: { color: '#6B7280', fontSize: 14, fontWeight: '600' },
+  position: { color: '#6B7280', fontSize: 12, textAlign: 'center' },
   hidden: { opacity: 0 },
 });

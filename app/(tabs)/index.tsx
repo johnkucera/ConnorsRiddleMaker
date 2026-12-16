@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import RiddleCard from '../../components/RiddleCard';
 import RiddleNavigation from '../../components/RiddleNavigation';
+import ScreenTitle from '../../components/ScreenTitle';
 import { useRiddles } from '../../hooks/useRiddles';
 import { useFavorites } from '../../hooks/useFavorites';
 import { useStreak } from '../../hooks/useStreak';
@@ -20,17 +21,26 @@ export default function HomeScreen() {
 
   const currentRiddle = history[historyIndex];
   const canGoBack = historyIndex > 0;
+  const position = (historyIndex % totalCount) + 1;
 
   const nextRiddle = useCallback(() => {
     recordToday();
-    const seenIds = history.map(r => r.id);
-    const next = getRandomRiddle(seenIds);
+    const roundStart = historyIndex + 1 - position;
+    const round = history.slice(roundStart, roundStart + totalCount);
+    let next: Riddle;
+    if (position === totalCount) {
+      next = getRandomRiddle([currentRiddle.id]);
+    } else if (round.length === totalCount) {
+      next = history[historyIndex + 1];
+    } else {
+      next = getRandomRiddle(round.map(riddle => riddle.id));
+    }
 
     // If we're in the middle of history, truncate forward and add new
     const newHistory = [...history.slice(0, historyIndex + 1), next];
     setHistory(newHistory);
     setHistoryIndex(newHistory.length - 1);
-  }, [getRandomRiddle, history, historyIndex, recordToday]);
+  }, [currentRiddle.id, getRandomRiddle, history, historyIndex, position, recordToday, totalCount]);
 
   const prevRiddle = useCallback(() => {
     if (canGoBack) setHistoryIndex(i => i - 1);
@@ -39,7 +49,7 @@ export default function HomeScreen() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={[styles.header, { paddingTop: top + 12 }]}>
-        <Text style={styles.title}>Connor's{'\n'}Riddle Maker</Text>
+        <ScreenTitle style={styles.title}>Connor's{'\n'}Riddle Maker</ScreenTitle>
         <View style={styles.streakBox}>
           <Text style={styles.streakEmoji}>🔥</Text>
           <Text style={styles.streakNum}>{streak}</Text>
@@ -52,15 +62,16 @@ export default function HomeScreen() {
         riddle={currentRiddle}
         onFavorite={() => toggleFavorite(currentRiddle.id)}
         isFavorite={isFavorite(currentRiddle.id)}
+        onReveal={recordToday}
       />
 
       <RiddleNavigation
         nextLabel="Next Riddle 🎲"
         onNext={nextRiddle}
         onPrevious={canGoBack ? prevRiddle : undefined}
+        position={position}
+        total={totalCount}
       />
-
-      <Text style={styles.counter}>{totalCount} riddles loaded</Text>
     </ScrollView>
   );
 }
@@ -75,7 +86,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 10,
   },
-  title: { fontSize: 28, fontWeight: '800', color: '#1E1B4B', lineHeight: 34 },
+  title: { flexShrink: 1 },
   streakBox: {
     alignItems: 'center',
     backgroundColor: '#FEF3C7',
@@ -86,5 +97,4 @@ const styles = StyleSheet.create({
   streakEmoji: { fontSize: 24 },
   streakNum: { fontSize: 24, fontWeight: '800', color: '#92400E' },
   streakLabel: { fontSize: 10, color: '#92400E', fontWeight: '600' },
-  counter: { textAlign: 'center', color: '#9CA3AF', fontSize: 12, marginTop: 16 },
 });

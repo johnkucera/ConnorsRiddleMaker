@@ -12,17 +12,20 @@ import Animated, {
   interpolate,
   Extrapolation,
 } from 'react-native-reanimated';
+import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Riddle } from '../constants/types';
 import { categoryColors } from '../constants/Colors';
+
+const hintAccent = '#6B21A8';
 
 interface Props {
   riddle: Riddle;
   onFavorite?: () => void;
   isFavorite?: boolean;
-  compact?: boolean;
+  onReveal?: () => void;
 }
 
-export default function RiddleCard({ riddle, onFavorite, isFavorite, compact }: Props) {
+export default function RiddleCard({ riddle, onFavorite, isFavorite, onReveal }: Props) {
   const [revealed, setRevealed] = useState(false);
   const [hintsShown, setHintsShown] = useState(0);
   const flip = useSharedValue(0);
@@ -46,7 +49,8 @@ export default function RiddleCard({ riddle, onFavorite, isFavorite, compact }: 
   const revealAnswer = useCallback(() => {
     flip.value = withSpring(1, { damping: 15, stiffness: 100 });
     setRevealed(true);
-  }, [flip]);
+    onReveal?.();
+  }, [flip, onReveal]);
 
   const hideAnswer = useCallback(() => {
     flip.value = withSpring(0, { damping: 15, stiffness: 100 });
@@ -66,13 +70,12 @@ export default function RiddleCard({ riddle, onFavorite, isFavorite, compact }: 
     riddle.difficulty === 'medium' ? '#F59E0B' : '#EF4444';
 
   return (
-    <View style={[styles.container, compact && styles.compactContainer]}>
+    <View style={styles.container}>
       {/* Card — tap only flips when already revealed (to go back) */}
       <Pressable onPress={revealed ? hideAnswer : undefined}>
         {/* Front — Question */}
         <Animated.View style={[
           styles.card,
-          compact && styles.compactCard,
           revealed && styles.cardOverlay,
           { borderColor: accentColor },
           frontStyle,
@@ -85,14 +88,13 @@ export default function RiddleCard({ riddle, onFavorite, isFavorite, compact }: 
               <Text style={styles.badgeText}>{riddle.difficulty}</Text>
             </View>
           </View>
-          <Text style={[styles.questionMark, compact && styles.compactQuestionMark]}>❓</Text>
+          <Text style={styles.questionMark}>❓</Text>
           <Text style={styles.question}>{riddle.question}</Text>
         </Animated.View>
 
         {/* Back — Answer */}
         <Animated.View style={[
           styles.card,
-          compact && styles.compactCard,
           !revealed && styles.cardOverlay,
           { borderColor: accentColor, backgroundColor: accentColor },
           backStyle,
@@ -113,12 +115,17 @@ export default function RiddleCard({ riddle, onFavorite, isFavorite, compact }: 
 
       {/* Hints + Reveal — OUTSIDE the card, no flip conflict */}
       {!revealed && (
-        <View style={[styles.controls, compact && styles.compactControls]}>
-          {/* Hint bubbles */}
+        <View style={styles.controls}>
           {hintsShown > 0 && (
-            <View style={styles.hintsBox}>
-              {riddle.hints.slice(0, hintsShown).map((h, i) => (
-                <Text key={i} style={styles.hintText}>💡 {h}</Text>
+            <View style={styles.hints} accessibilityLiveRegion="polite">
+              {riddle.hints.slice(0, hintsShown).map((hint, i) => (
+                <View key={i} style={styles.hintPanel}>
+                  <FontAwesome name="lightbulb-o" color={hintAccent} size={20} aria-hidden />
+                  <View style={styles.hintCopy}>
+                    <Text style={styles.hintLabel}>Hint {i + 1}</Text>
+                    <Text style={styles.hintText}>{hint}</Text>
+                  </View>
+                </View>
               ))}
             </View>
           )}
@@ -126,11 +133,13 @@ export default function RiddleCard({ riddle, onFavorite, isFavorite, compact }: 
           {/* Hint button */}
           {hintsShown < riddle.hints.length && (
             <Pressable
-              style={[styles.hintBtn, { borderColor: accentColor }]}
+              accessibilityRole="button"
+              style={styles.hintBtn}
               onPress={showHint}
             >
-              <Text style={[styles.hintBtnText, { color: accentColor }]}>
-                💡 Show Hint {hintsShown + 1}
+              <FontAwesome name="lightbulb-o" color={hintAccent} size={18} aria-hidden />
+              <Text style={styles.hintBtnText}>
+                Show Hint {hintsShown + 1}
               </Text>
             </Pressable>
           )}
@@ -154,15 +163,14 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 600,
     paddingHorizontal: 20,
-    marginVertical: 10,
+    marginVertical: 4,
   },
-  compactContainer: { marginVertical: 4 },
   card: {
-    minHeight: 320,
+    minHeight: 240,
     backgroundColor: '#FFFFFF',
     borderRadius: 24,
     borderWidth: 3,
-    padding: 24,
+    padding: 18,
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: '#000',
@@ -171,7 +179,6 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 6,
   },
-  compactCard: { minHeight: 240, padding: 18 },
   cardOverlay: {
     position: 'absolute',
     top: 0,
@@ -208,11 +215,10 @@ const styles = StyleSheet.create({
     fontSize: 26,
   },
   questionMark: {
-    fontSize: 48,
+    fontSize: 36,
     textAlign: 'center',
-    marginVertical: 8,
+    marginVertical: 4,
   },
-  compactQuestionMark: { fontSize: 36, marginVertical: 4 },
   question: {
     fontSize: 20,
     fontWeight: '600',
@@ -223,29 +229,33 @@ const styles = StyleSheet.create({
   // Controls area — below the card
   controls: {
     alignItems: 'center',
-    marginTop: 16,
-    gap: 12,
+    marginTop: 12,
+    gap: 8,
   },
-  compactControls: { marginTop: 12, gap: 8 },
-  hintsBox: {
-    backgroundColor: '#FEF9C3',
-    borderRadius: 16,
-    padding: 14,
-    width: '100%',
+  hints: { alignSelf: 'stretch', gap: 8 },
+  hintPanel: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    backgroundColor: '#F3E8FF',
+    borderRadius: 14,
+    padding: 12,
   },
-  hintText: {
-    fontSize: 15,
-    color: '#92400E',
-    marginBottom: 4,
-    lineHeight: 22,
-  },
+  hintCopy: { flex: 1, gap: 2 },
+  hintLabel: { fontSize: 13, fontWeight: '800', color: hintAccent },
+  hintText: { fontSize: 15, color: '#3B175A', lineHeight: 22 },
   hintBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     borderWidth: 2,
+    borderColor: hintAccent,
     borderRadius: 24,
     paddingHorizontal: 20,
     paddingVertical: 10,
   },
   hintBtnText: {
+    color: hintAccent,
     fontWeight: '700',
     fontSize: 15,
   },

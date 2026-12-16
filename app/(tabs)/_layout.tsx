@@ -1,6 +1,7 @@
 import React from 'react';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Tabs } from 'expo-router';
+import { StreakProvider } from '../../hooks/useStreak';
 
 function TabBarIcon(props: {
   name: React.ComponentProps<typeof FontAwesome>['name'];
@@ -10,7 +11,7 @@ function TabBarIcon(props: {
 }
 
 export default function TabLayout() {
-  return (
+  const tabs = (
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: '#7C3AED',
@@ -57,4 +58,6 @@ export default function TabLayout() {
       />
     </Tabs>
   );
+
+  return <StreakProvider>{tabs}</StreakProvider>;
 }

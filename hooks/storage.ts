@@ -1,8 +1,8 @@
 import { Platform } from 'react-native';
 
-let FileSystem: typeof import('expo-file-system') | null = null;
+let FileSystem: typeof import('expo-file-system/legacy') | null = null;
 if (Platform.OS !== 'web') {
-  FileSystem = require('expo-file-system');
+  FileSystem = require('expo-file-system/legacy');
 }
 
 const DIR = FileSystem?.documentDirectory ? FileSystem.documentDirectory + 'appdata/' : '';

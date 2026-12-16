@@ -9,8 +9,10 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import RiddleCard from '../../components/RiddleCard';
 import RiddleNavigation from '../../components/RiddleNavigation';
+import ScreenTitle from '../../components/ScreenTitle';
 import { useRiddles } from '../../hooks/useRiddles';
 import { useFavorites } from '../../hooks/useFavorites';
+import { useStreak } from '../../hooks/useStreak';
 import { Category, Difficulty } from '../../constants/types';
 import { categoryColors, categoryIcons } from '../../constants/Colors';
 
@@ -38,13 +40,16 @@ export default function BrowseScreen() {
     setDifficultyFilter,
   } = useRiddles();
   const { toggleFavorite, isFavorite } = useFavorites();
+  const { recordToday } = useStreak();
   const { top } = useSafeAreaInsets();
   const cardScroll = useRef<ScrollView>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
 
   const currentRiddle = riddles[currentIndex];
+  const canNavigate = riddles.length > 1;
 
   function moveRiddle(direction: -1 | 1) {
+    recordToday();
     setCurrentIndex(index => (index + direction + riddles.length) % riddles.length);
     cardScroll.current?.scrollTo({ y: 0, animated: false });
   }
@@ -65,7 +70,7 @@ export default function BrowseScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: top + 12 }]}>
-      <Text style={styles.title}>Browse Riddles</Text>
+      <ScreenTitle style={styles.title}>Browse Riddles</ScreenTitle>
 
       {/* Category pills */}
       <ScrollView
@@ -139,10 +144,6 @@ export default function BrowseScreen() {
         })}
       </View>
 
-      <Text accessibilityLiveRegion="polite" style={styles.countLabel}>
-        {currentRiddle ? `Riddle ${currentIndex + 1} of ${riddles.length}` : '0 riddles'}
-      </Text>
-
       {/* Riddle */}
       <ScrollView ref={cardScroll} style={styles.cardScroll} contentContainerStyle={styles.cardArea}>
         {currentRiddle ? (
@@ -151,17 +152,19 @@ export default function BrowseScreen() {
             riddle={currentRiddle}
             onFavorite={() => toggleFavorite(currentRiddle.id)}
             isFavorite={isFavorite(currentRiddle.id)}
-            compact
+            onReveal={recordToday}
           />
         ) : (
           <Text style={styles.emptyText}>No riddles match these filters.</Text>
         )}
 
-        {riddles.length > 1 && (
+        {currentRiddle && (
           <RiddleNavigation
             nextLabel="Next Riddle →"
-            onPrevious={() => moveRiddle(-1)}
-            onNext={() => moveRiddle(1)}
+            onPrevious={canNavigate ? () => moveRiddle(-1) : undefined}
+            onNext={canNavigate ? () => moveRiddle(1) : undefined}
+            position={currentIndex + 1}
+            total={riddles.length}
           />
         )}
       </ScrollView>
@@ -172,9 +175,6 @@ export default function BrowseScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F8F7FF' },
   title: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: '#1E1B4B',
     paddingHorizontal: 20,
     marginBottom: 8,
   },
@@ -221,12 +221,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#6B7280',
-  },
-  countLabel: {
-    textAlign: 'center',
-    color: '#6B7280',
-    fontSize: 12,
-    marginVertical: 4,
   },
   cardScroll: { flex: 1 },
   cardArea: { paddingBottom: 16, alignItems: 'center' },
