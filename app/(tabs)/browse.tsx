@@ -1,13 +1,14 @@
-import React, { useState, useCallback } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   Pressable,
-  FlatList,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import RiddleCard from '../../components/RiddleCard';
+import RiddleNavigation from '../../components/RiddleNavigation';
 import { useRiddles } from '../../hooks/useRiddles';
 import { useFavorites } from '../../hooks/useFavorites';
 import { Category, Difficulty } from '../../constants/types';
@@ -37,33 +38,46 @@ export default function BrowseScreen() {
     setDifficultyFilter,
   } = useRiddles();
   const { toggleFavorite, isFavorite } = useFavorites();
+  const { top } = useSafeAreaInsets();
+  const cardScroll = useRef<ScrollView>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
 
   const currentRiddle = riddles[currentIndex];
 
-  const next = useCallback(() => {
-    setCurrentIndex(i => (i + 1) % riddles.length);
-  }, [riddles.length]);
+  function moveRiddle(direction: -1 | 1) {
+    setCurrentIndex(index => (index + direction + riddles.length) % riddles.length);
+    cardScroll.current?.scrollTo({ y: 0, animated: false });
+  }
 
-  const selectCategory = useCallback(
-    (cat: Category | null) => {
-      setCategoryFilter(cat);
-      setCurrentIndex(0);
-    },
-    [setCategoryFilter]
-  );
+  function selectCategory(category: Category | null) {
+    if (category === categoryFilter) return;
+    setCategoryFilter(category);
+    setCurrentIndex(0);
+    cardScroll.current?.scrollTo({ y: 0, animated: false });
+  }
+
+  function selectDifficulty(difficulty: Difficulty | null) {
+    if (difficulty === difficultyFilter) return;
+    setDifficultyFilter(difficulty);
+    setCurrentIndex(0);
+    cardScroll.current?.scrollTo({ y: 0, animated: false });
+  }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: top + 12 }]}>
       <Text style={styles.title}>Browse Riddles</Text>
 
       {/* Category pills */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
+        style={styles.categoryScroll}
         contentContainerStyle={styles.pills}
       >
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="All categories"
+          accessibilityState={{ selected: !categoryFilter }}
           style={[
             styles.pill,
             !categoryFilter && styles.pillActive,
@@ -77,6 +91,8 @@ export default function BrowseScreen() {
         {categories.map(cat => (
           <Pressable
             key={cat}
+            accessibilityRole="button"
+            accessibilityState={{ selected: categoryFilter === cat }}
             style={[
               styles.pill,
               categoryFilter === cat && {
@@ -106,11 +122,14 @@ export default function BrowseScreen() {
           return (
             <Pressable
               key={key}
+              accessibilityRole="button"
+              accessibilityLabel={d === null ? 'All difficulties' : DIFF_LABELS[key]}
+              accessibilityState={{ selected: active }}
               style={[
                 styles.diffPill,
                 active && { backgroundColor: DIFF_COLORS[key], borderColor: DIFF_COLORS[key] },
               ]}
-              onPress={() => setDifficultyFilter(d)}
+              onPress={() => selectDifficulty(d)}
             >
               <Text style={[styles.diffText, active && { color: '#FFF' }]}>
                 {DIFF_LABELS[key]}
@@ -120,40 +139,51 @@ export default function BrowseScreen() {
         })}
       </View>
 
-      <Text style={styles.countLabel}>{riddles.length} riddles</Text>
+      <Text accessibilityLiveRegion="polite" style={styles.countLabel}>
+        {currentRiddle ? `Riddle ${currentIndex + 1} of ${riddles.length}` : '0 riddles'}
+      </Text>
 
       {/* Riddle */}
-      <ScrollView contentContainerStyle={styles.cardArea}>
-        {currentRiddle && (
+      <ScrollView ref={cardScroll} style={styles.cardScroll} contentContainerStyle={styles.cardArea}>
+        {currentRiddle ? (
           <RiddleCard
             key={currentRiddle.id}
             riddle={currentRiddle}
             onFavorite={() => toggleFavorite(currentRiddle.id)}
             isFavorite={isFavorite(currentRiddle.id)}
+            compact
           />
+        ) : (
+          <Text style={styles.emptyText}>No riddles match these filters.</Text>
         )}
 
-        <Pressable style={styles.nextBtn} onPress={next}>
-          <Text style={styles.nextBtnText}>Next ➡️</Text>
-        </Pressable>
+        {riddles.length > 1 && (
+          <RiddleNavigation
+            horizontal
+            nextLabel="Next Riddle →"
+            onPrevious={() => moveRiddle(-1)}
+            onNext={() => moveRiddle(1)}
+          />
+        )}
       </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8F7FF', paddingTop: 60 },
+  container: { flex: 1, backgroundColor: '#F8F7FF' },
   title: {
     fontSize: 24,
     fontWeight: '800',
     color: '#1E1B4B',
     paddingHorizontal: 20,
-    marginBottom: 12,
+    marginBottom: 8,
   },
+  categoryScroll: { flexGrow: 0, flexShrink: 0 },
   pills: {
     paddingHorizontal: 16,
     gap: 8,
-    paddingBottom: 8,
+    paddingBottom: 4,
   },
   pill: {
     borderWidth: 2,
@@ -176,10 +206,9 @@ const styles = StyleSheet.create({
   pillTextActive: { color: '#FFF' },
   diffRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     paddingHorizontal: 16,
     gap: 8,
-    marginTop: 4,
-    marginBottom: 4,
   },
   diffPill: {
     borderWidth: 2,
@@ -196,17 +225,11 @@ const styles = StyleSheet.create({
   },
   countLabel: {
     textAlign: 'center',
-    color: '#9CA3AF',
+    color: '#6B7280',
     fontSize: 12,
     marginVertical: 4,
   },
-  cardArea: { paddingBottom: 40, alignItems: 'center' },
-  nextBtn: {
-    backgroundColor: '#14B8A6',
-    borderRadius: 24,
-    paddingHorizontal: 32,
-    paddingVertical: 14,
-    marginTop: 12,
-  },
-  nextBtnText: { color: '#FFF', fontSize: 16, fontWeight: '800' },
+  cardScroll: { flex: 1 },
+  cardArea: { paddingBottom: 16, alignItems: 'center' },
+  emptyText: { color: '#6B7280', margin: 16, textAlign: 'center' },
 });

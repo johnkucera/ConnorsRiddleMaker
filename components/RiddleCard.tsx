@@ -23,9 +23,10 @@ interface Props {
   riddle: Riddle;
   onFavorite?: () => void;
   isFavorite?: boolean;
+  compact?: boolean;
 }
 
-export default function RiddleCard({ riddle, onFavorite, isFavorite }: Props) {
+export default function RiddleCard({ riddle, onFavorite, isFavorite, compact }: Props) {
   const [revealed, setRevealed] = useState(false);
   const [hintsShown, setHintsShown] = useState(0);
   const flip = useSharedValue(0);
@@ -69,11 +70,17 @@ export default function RiddleCard({ riddle, onFavorite, isFavorite }: Props) {
     riddle.difficulty === 'medium' ? '#F59E0B' : '#EF4444';
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, compact && styles.compactContainer]}>
       {/* Card — tap only flips when already revealed (to go back) */}
       <Pressable onPress={revealed ? hideAnswer : undefined}>
         {/* Front — Question */}
-        <Animated.View style={[styles.card, { borderColor: accentColor }, frontStyle]}>
+        <Animated.View style={[
+          styles.card,
+          compact && styles.compactCard,
+          revealed && styles.cardOverlay,
+          { borderColor: accentColor },
+          frontStyle,
+        ]}>
           <View style={styles.topRow}>
             <View style={[styles.badge, { backgroundColor: accentColor }]}>
               <Text style={styles.badgeText}>{riddle.category}</Text>
@@ -82,12 +89,18 @@ export default function RiddleCard({ riddle, onFavorite, isFavorite }: Props) {
               <Text style={styles.badgeText}>{riddle.difficulty}</Text>
             </View>
           </View>
-          <Text style={styles.questionMark}>❓</Text>
+          <Text style={[styles.questionMark, compact && styles.compactQuestionMark]}>❓</Text>
           <Text style={styles.question}>{riddle.question}</Text>
         </Animated.View>
 
         {/* Back — Answer */}
-        <Animated.View style={[styles.card, styles.cardBack, { borderColor: accentColor, backgroundColor: accentColor }, backStyle]}>
+        <Animated.View style={[
+          styles.card,
+          compact && styles.compactCard,
+          !revealed && styles.cardOverlay,
+          { borderColor: accentColor, backgroundColor: accentColor },
+          backStyle,
+        ]}>
           <View style={styles.backTopRow}>
             {onFavorite && (
               <Pressable onPress={onFavorite} hitSlop={12} style={styles.backHeart}>
@@ -104,7 +117,7 @@ export default function RiddleCard({ riddle, onFavorite, isFavorite }: Props) {
 
       {/* Hints + Reveal — OUTSIDE the card, no flip conflict */}
       {!revealed && (
-        <View style={styles.controls}>
+        <View style={[styles.controls, compact && styles.compactControls]}>
           {/* Hint bubbles */}
           {hintsShown > 0 && (
             <View style={styles.hintsBox}>
@@ -141,6 +154,7 @@ export default function RiddleCard({ riddle, onFavorite, isFavorite }: Props) {
 
 const styles = StyleSheet.create({
   container: { alignItems: 'center', marginVertical: 10 },
+  compactContainer: { marginVertical: 4 },
   card: {
     width: CARD_WIDTH,
     minHeight: 320,
@@ -156,7 +170,8 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 6,
   },
-  cardBack: {
+  compactCard: { minHeight: 240, padding: 18 },
+  cardOverlay: {
     position: 'absolute',
     top: 0,
   },
@@ -194,6 +209,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginVertical: 8,
   },
+  compactQuestionMark: { fontSize: 36, marginVertical: 4 },
   question: {
     fontSize: 20,
     fontWeight: '600',
@@ -208,6 +224,7 @@ const styles = StyleSheet.create({
     marginTop: 16,
     gap: 12,
   },
+  compactControls: { marginTop: 12, gap: 8 },
   hintsBox: {
     backgroundColor: '#FEF9C3',
     borderRadius: 16,

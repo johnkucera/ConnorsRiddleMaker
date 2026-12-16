@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import RiddleCard from '../../components/RiddleCard';
+import RiddleNavigation from '../../components/RiddleNavigation';
 import { useRiddles } from '../../hooks/useRiddles';
 import { useFavorites } from '../../hooks/useFavorites';
 import { useStreak } from '../../hooks/useStreak';
@@ -51,19 +52,11 @@ export default function HomeScreen() {
         isFavorite={isFavorite(currentRiddle.id)}
       />
 
-      {/* Next button */}
-      <Pressable style={styles.nextBtn} onPress={nextRiddle}>
-        <Text style={styles.nextBtnText}>Next Riddle 🎲</Text>
-      </Pressable>
-
-      {/* Previous button — always rendered to prevent layout jump */}
-      <Pressable
-        style={[styles.prevBtn, !canGoBack && styles.prevBtnHidden]}
-        onPress={prevRiddle}
-        disabled={!canGoBack}
-      >
-        <Text style={styles.prevBtnText}>← Previous Riddle</Text>
-      </Pressable>
+      <RiddleNavigation
+        nextLabel="Next Riddle 🎲"
+        onNext={nextRiddle}
+        onPrevious={canGoBack ? prevRiddle : undefined}
+      />
 
       <Text style={styles.counter}>{totalCount} riddles loaded</Text>
     </ScrollView>
@@ -92,33 +85,5 @@ const styles = StyleSheet.create({
   streakEmoji: { fontSize: 24 },
   streakNum: { fontSize: 24, fontWeight: '800', color: '#92400E' },
   streakLabel: { fontSize: 10, color: '#92400E', fontWeight: '600' },
-  nextBtn: {
-    alignSelf: 'center',
-    backgroundColor: '#7C3AED',
-    borderRadius: 24,
-    paddingHorizontal: 32,
-    paddingVertical: 14,
-    marginTop: 20,
-    shadowColor: '#7C3AED',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  nextBtnText: { color: '#FFF', fontSize: 18, fontWeight: '800' },
-  prevBtn: {
-    alignSelf: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 10,
-    marginTop: 14,
-  },
-  prevBtnHidden: {
-    opacity: 0,
-  },
-  prevBtnText: {
-    color: '#9CA3AF',
-    fontSize: 14,
-    fontWeight: '600',
-  },
   counter: { textAlign: 'center', color: '#9CA3AF', fontSize: 12, marginTop: 16 },
 });
