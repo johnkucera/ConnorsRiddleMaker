@@ -15,6 +15,7 @@ export interface ShopPrize {
 
 export interface CompanionPrize extends ShopPrize {
   reaction: string;
+  sound: 'squeak' | 'chirps' | 'bark' | 'chime';
 }
 
 export const decorations = {
@@ -89,8 +90,9 @@ export const companions = {
     emoji: '🧸',
     background: '#FFF0D9',
     accent: '#92400E',
-    description: 'Hangs out by the tabs. Tap for a happy bounce and a heart.',
+    description: 'Tap for a happy bounce, a heart, and a toy squeak.',
     reaction: '💛',
+    sound: 'squeak',
   },
   bunny: {
     name: 'Pocket Bunny',
@@ -98,8 +100,9 @@ export const companions = {
     emoji: '🐰',
     background: '#FFF0F8',
     accent: '#9D174D',
-    description: 'A bunny that hops when you tap it.',
+    description: 'A bunny that hops and chirps when you tap it.',
     reaction: 'Hop!',
+    sound: 'chirps',
   },
   puppy: {
     name: 'Starlight Puppy',
@@ -107,15 +110,17 @@ export const companions = {
     emoji: '🐶',
     background: '#EFE8FF',
     accent: '#4C1D95',
-    description: 'A rare puppy that jumps and shows a little “Woof!” bubble.',
+    description: 'A rare puppy that jumps and gives a little “Woof!”',
     reaction: 'Woof!',
+    sound: 'bark',
     rare: true,
   },
   moth: {
     name: 'Moon Moth', cost: 3, currency: 'tokens', emoji: '🦋',
     background: '#EDE9FE', accent: '#5B21B6',
-    description: 'A little night-flying friend that flutters when you tap it.',
+    description: 'A little night-flying friend that flutters and chimes when you tap it.',
     reaction: '✨',
+    sound: 'chime',
   },
 } satisfies Record<string, CompanionPrize>;
 

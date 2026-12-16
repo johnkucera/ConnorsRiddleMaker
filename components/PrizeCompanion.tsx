@@ -1,6 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { CompanionPrize } from '../constants/Rewards';
+import { useCompanionSound } from '../hooks/useCompanionSound';
+
+const sounds: Record<CompanionPrize['sound'], number> = {
+  squeak: require('../assets/sounds/teddy-squeak.wav'),
+  chirps: require('../assets/sounds/bunny-chirps.wav'),
+  bark: require('../assets/sounds/puppy-bark.wav'),
+  chime: require('../assets/sounds/moth-chime.wav'),
+};
 
 interface Props {
   companion: CompanionPrize;
@@ -8,6 +16,7 @@ interface Props {
 }
 
 export default function PrizeCompanion({ companion, preview }: Props) {
+  const playSound = useCompanionSound(sounds[companion.sound]);
   const lift = useRef(new Animated.Value(0)).current;
   const reset = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [reacting, setReacting] = useState(false);
@@ -27,6 +36,7 @@ export default function PrizeCompanion({ companion, preview }: Props) {
   }, [lift]);
 
   function play() {
+    void playSound();
     if (reset.current) clearTimeout(reset.current);
     setReacting(true);
     reset.current = setTimeout(() => setReacting(false), 1100);
