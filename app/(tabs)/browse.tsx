@@ -159,7 +159,6 @@ export default function BrowseScreen() {
 
         {riddles.length > 1 && (
           <RiddleNavigation
-            horizontal
             nextLabel="Next Riddle →"
             onPrevious={() => moveRiddle(-1)}
             onNext={() => moveRiddle(1)}

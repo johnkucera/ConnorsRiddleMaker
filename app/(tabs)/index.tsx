@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import RiddleCard from '../../components/RiddleCard';
 import RiddleNavigation from '../../components/RiddleNavigation';
 import { useRiddles } from '../../hooks/useRiddles';
@@ -11,6 +12,7 @@ export default function HomeScreen() {
   const { getDailyRiddle, getRandomRiddle, totalCount } = useRiddles();
   const { toggleFavorite, isFavorite } = useFavorites();
   const { streak, recordToday } = useStreak();
+  const { top } = useSafeAreaInsets();
 
   const dailyRiddle = getDailyRiddle();
   const [history, setHistory] = useState<Riddle[]>([dailyRiddle]);
@@ -36,7 +38,7 @@ export default function HomeScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: top + 12 }]}>
         <Text style={styles.title}>Connor's{'\n'}Riddle Maker</Text>
         <View style={styles.streakBox}>
           <Text style={styles.streakEmoji}>🔥</Text>
@@ -71,7 +73,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingTop: 60,
     paddingBottom: 10,
   },
   title: { fontSize: 28, fontWeight: '800', color: '#1E1B4B', lineHeight: 34 },

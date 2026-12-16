@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  Dimensions,
 } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -15,9 +14,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Riddle } from '../constants/types';
 import { categoryColors } from '../constants/Colors';
-
-const { width } = Dimensions.get('window');
-const CARD_WIDTH = width - 40;
 
 interface Props {
   riddle: Riddle;
@@ -153,10 +149,15 @@ export default function RiddleCard({ riddle, onFavorite, isFavorite, compact }: 
 }
 
 const styles = StyleSheet.create({
-  container: { alignItems: 'center', marginVertical: 10 },
+  container: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 600,
+    paddingHorizontal: 20,
+    marginVertical: 10,
+  },
   compactContainer: { marginVertical: 4 },
   card: {
-    width: CARD_WIDTH,
     minHeight: 320,
     backgroundColor: '#FFFFFF',
     borderRadius: 24,
@@ -174,6 +175,8 @@ const styles = StyleSheet.create({
   cardOverlay: {
     position: 'absolute',
     top: 0,
+    left: 0,
+    right: 0,
   },
   topRow: {
     flexDirection: 'row',
@@ -219,7 +222,6 @@ const styles = StyleSheet.create({
   },
   // Controls area — below the card
   controls: {
-    width: CARD_WIDTH,
     alignItems: 'center',
     marginTop: 16,
     gap: 12,

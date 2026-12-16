@@ -5,46 +5,35 @@ interface Props {
   nextLabel: string;
   onNext: () => void;
   onPrevious?: () => void;
-  horizontal?: boolean;
 }
 
-export default function RiddleNavigation({ nextLabel, onNext, onPrevious, horizontal }: Props) {
-  const next = (
-    <Pressable accessibilityRole="button" style={styles.next} onPress={onNext}>
-      <Text style={styles.nextText}>{nextLabel}</Text>
-    </Pressable>
-  );
-  const previous = (
-    <Pressable
-      accessibilityRole="button"
-      aria-hidden={!onPrevious}
-      disabled={!onPrevious}
-      style={[styles.previous, !onPrevious && styles.hidden]}
-      onPress={onPrevious}
-    >
-      <Text style={styles.previousText}>← Previous Riddle</Text>
-    </Pressable>
-  );
-
+export default function RiddleNavigation({ nextLabel, onNext, onPrevious }: Props) {
   return (
-    <View style={horizontal ? styles.row : styles.column}>
-      {horizontal ? previous : next}
-      {horizontal ? next : previous}
+    <View style={styles.container}>
+      <Pressable accessibilityRole="button" style={styles.next} onPress={onNext}>
+        <Text style={styles.nextText}>{nextLabel}</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        aria-hidden={!onPrevious}
+        disabled={!onPrevious}
+        style={[styles.previous, !onPrevious && styles.hidden]}
+        onPress={onPrevious}
+      >
+        <Text style={styles.previousText}>← Previous Riddle</Text>
+      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
+  container: {
+    alignSelf: 'stretch',
     alignItems: 'center',
-    gap: 8,
+    gap: 4,
     marginTop: 8,
     paddingHorizontal: 12,
   },
-  column: { alignItems: 'center', gap: 14, marginTop: 20 },
   next: {
     backgroundColor: '#7C3AED',
     borderRadius: 24,
