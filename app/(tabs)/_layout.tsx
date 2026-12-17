@@ -1,12 +1,9 @@
 import React from 'react';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { Tabs, usePathname } from 'expo-router';
+import { Tabs } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import PrizeCompanion from '../../components/PrizeCompanion';
 import ChallengeRound from '../../components/ChallengeRound';
-import { companions } from '../../constants/Rewards';
-import { RewardsProvider, useRewards } from '../../hooks/useRewards';
+import { RewardsProvider } from '../../hooks/useRewards';
 
 const tabBarHeight = 85;
 
@@ -15,20 +12,6 @@ function TabBarIcon(props: {
   color: string;
 }) {
   return <FontAwesome size={24} style={{ marginBottom: -3 }} {...props} />;
-}
-
-function CompanionDock() {
-  const { rewards } = useRewards();
-  const { right } = useSafeAreaInsets();
-  const pathname = usePathname();
-  const id = rewards.companion;
-  if (!id || pathname === '/shop' || pathname === '/tokens') return null;
-
-  return (
-    <View style={[styles.companionDock, { right: right + 10 }]}>
-      <PrizeCompanion key={id} companion={companions[id]} />
-    </View>
-  );
 }
 
 export default function TabLayout() {
@@ -98,7 +81,6 @@ export default function TabLayout() {
     <RewardsProvider>
       <View style={styles.layout}>
         {tabs}
-        <CompanionDock />
         <ChallengeRound />
       </View>
     </RewardsProvider>
@@ -107,5 +89,4 @@ export default function TabLayout() {
 
 const styles = StyleSheet.create({
   layout: { flex: 1 },
-  companionDock: { position: 'absolute', bottom: tabBarHeight + 8, zIndex: 2 },
 });

@@ -11,10 +11,11 @@ import {
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Riddle } from '../constants/types';
 import { categoryColors } from '../constants/Colors';
-import { decorations, riddlePoints } from '../constants/Rewards';
+import { companions, decorations, riddlePoints } from '../constants/Rewards';
 import { useRewards } from '../hooks/useRewards';
 import { useSpeechInput } from '../hooks/useSpeechInput';
 import { riddleScoringId } from '../utils/riddleIdentity';
+import PrizeCompanion from './PrizeCompanion';
 
 const hintAccent = '#6B21A8';
 
@@ -175,6 +176,12 @@ export default function RiddleCard({ riddle, onFavorite, isFavorite, onReveal, c
         </View>
       )}
 
+      {rewards.companion && (
+        <View style={styles.keychain}>
+          <PrizeCompanion key={rewards.companion} companion={companions[rewards.companion]} />
+        </View>
+      )}
+
       {showAnswer && (challenge ? alreadyEarned : earnedPoints !== null) && (
         <Text accessibilityLiveRegion="polite" style={styles.earnedPoints}>
           {challenge ? 'Correct! +1 token' : earnedPoints ? `Correct! +${earnedPoints} points` : 'Correct!'}
@@ -297,6 +304,7 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 6,
   },
+  keychain: { alignSelf: 'flex-end', marginTop: -8, marginRight: 16, zIndex: 7 },
   topRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',

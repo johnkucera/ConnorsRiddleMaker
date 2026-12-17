@@ -15,7 +15,8 @@ export interface ShopPrize {
 
 export interface CompanionPrize extends ShopPrize {
   reaction: string;
-  sound: 'squeak' | 'chirps' | 'bark' | 'chime';
+  sound: 'squeak' | 'chirps' | 'bark' | 'chime' | 'croak' | 'peep' | 'splash' | 'meow';
+  motion: 'bounce' | 'hop' | 'wiggle' | 'flutter' | 'waddle' | 'stretch';
 }
 
 export const decorations = {
@@ -93,6 +94,7 @@ export const companions = {
     description: 'Tap for a happy bounce, a heart, and a toy squeak.',
     reaction: '💛',
     sound: 'squeak',
+    motion: 'bounce',
   },
   bunny: {
     name: 'Pocket Bunny',
@@ -103,6 +105,7 @@ export const companions = {
     description: 'A bunny that hops and chirps when you tap it.',
     reaction: 'Hop!',
     sound: 'chirps',
+    motion: 'hop',
   },
   puppy: {
     name: 'Starlight Puppy',
@@ -110,9 +113,10 @@ export const companions = {
     emoji: '🐶',
     background: '#EFE8FF',
     accent: '#4C1D95',
-    description: 'A rare puppy that jumps and gives a little “Woof!”',
+    description: 'A rare puppy that wiggles and gives a little “Woof!”',
     reaction: 'Woof!',
     sound: 'bark',
+    motion: 'wiggle',
     rare: true,
   },
   moth: {
@@ -121,6 +125,31 @@ export const companions = {
     description: 'A little night-flying friend that flutters and chimes when you tap it.',
     reaction: '✨',
     sound: 'chime',
+    motion: 'flutter',
+  },
+  frog: {
+    name: 'Puddle Frog', cost: 200, emoji: '🐸',
+    background: '#E9FAD8', accent: '#3F6212',
+    description: 'A tiny frog that hops twice and says “Ribbit!”',
+    reaction: 'Ribbit!', sound: 'croak', motion: 'hop',
+  },
+  penguin: {
+    name: 'Pip the Penguin', cost: 375, emoji: '🐧',
+    background: '#E0F2FE', accent: '#075985',
+    description: 'A penguin that waddles from side to side and peeps.',
+    reaction: 'Peep!', sound: 'peep', motion: 'waddle',
+  },
+  otter: {
+    name: 'Pebble Otter', cost: 450, emoji: '🦦',
+    background: '#CCFBF1', accent: '#115E59',
+    description: 'An otter that splashes and swings on its ring.',
+    reaction: 'Splash!', sound: 'splash', motion: 'wiggle',
+  },
+  kitten: {
+    name: 'Marshmallow Kitten', cost: 1000, emoji: '🐱',
+    background: '#FCE7F3', accent: '#9D174D',
+    description: 'A rare kitten that stretches and gives a tiny meow.',
+    reaction: 'Meow!', sound: 'meow', motion: 'stretch', rare: true,
   },
 } satisfies Record<string, CompanionPrize>;
 

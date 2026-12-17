@@ -5,11 +5,14 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import PrizeCard from '../../components/PrizeCard';
 import ScreenTitle from '../../components/ScreenTitle';
 import { StreakFreezeCard } from '../../components/StreakRewards';
-import { companionIds, decorationIds, riddlePoints, tokenPrizeIds } from '../../constants/Rewards';
+import { companionIds, companions, decorationIds, riddlePoints, tokenPrizeIds } from '../../constants/Rewards';
 import { useRewards } from '../../hooks/useRewards';
 
 const sections = [
-  { title: 'Companions', ids: companionIds.filter(id => !tokenPrizeIds.includes(id)) },
+  {
+    title: 'Companions',
+    ids: companionIds.filter(id => !tokenPrizeIds.includes(id)).sort((a, b) => companions[a].cost - companions[b].cost),
+  },
   { title: 'Card styles', ids: decorationIds.filter(id => !tokenPrizeIds.includes(id)) },
 ];
 
@@ -49,6 +52,7 @@ export default function ShopScreen() {
               </Pressable>
             )}
           </View>
+          {title === 'Companions' && <Text style={styles.companionHelp}>Tap a charm to see it move and hear its sound.</Text>}
           {ids.map(id => <PrizeCard key={id} id={id} />)}
         </View>
       ))}
@@ -75,6 +79,7 @@ const styles = StyleSheet.create({
   section: { gap: 10, marginBottom: 20 },
   sectionHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   sectionTitle: { color: '#1E1B4B', fontSize: 20, fontWeight: '800' },
+  companionHelp: { color: '#4B5563', fontSize: 13 },
   hideButton: { minHeight: 44, justifyContent: 'center' },
   hideLabel: { color: '#6B21A8', fontSize: 13, fontWeight: '700' },
   error: { color: '#9F1239', fontSize: 14, marginBottom: 10 },
