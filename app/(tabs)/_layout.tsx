@@ -11,7 +11,7 @@ function TabBarIcon(props: {
   name: React.ComponentProps<typeof FontAwesome>['name'];
   color: string;
 }) {
-  return <FontAwesome size={24} style={{ marginBottom: -3 }} {...props} />;
+  return <FontAwesome size={24} style={{ marginBottom: -3 }} aria-hidden {...props} />;
 }
 
 export default function TabLayout() {
@@ -72,6 +72,13 @@ export default function TabLayout() {
         options={{
           title: 'Tokens',
           tabBarIcon: ({ color }) => <TabBarIcon name="ticket" color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="claw"
+        options={{
+          title: 'Claw',
+          tabBarIcon: ({ color }) => <TabBarIcon name="gamepad" color={color} />,
         }}
       />
     </Tabs>

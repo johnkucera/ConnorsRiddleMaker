@@ -12,6 +12,7 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Riddle } from '../constants/types';
 import { categoryColors } from '../constants/Colors';
 import { companions, decorations, riddlePoints } from '../constants/Rewards';
+import { clawToys } from '../constants/ClawToys';
 import { useRewards } from '../hooks/useRewards';
 import { useSpeechInput } from '../hooks/useSpeechInput';
 import { riddleScoringId } from '../utils/riddleIdentity';
@@ -38,6 +39,7 @@ export default function RiddleCard({ riddle, onFavorite, isFavorite, onReveal, c
   const submitPending = useRef(false);
   const faceOpacity = useRef(new Animated.Value(1)).current;
   const decoration = decorations[rewards.active];
+  const hintToy = rewards.claw.helper ? clawToys[rewards.claw.helper] : null;
   const scoringId = riddleScoringId(riddle.id);
   const alreadyEarned = rewards.rewardedRiddles.includes(scoringId);
   const canEarn = !alreadyEarned && !rewards.revealedRiddles.includes(scoringId);
@@ -84,7 +86,7 @@ export default function RiddleCard({ riddle, onFavorite, isFavorite, onReveal, c
           return;
         }
         if (result.status !== 'correct') {
-          setFeedback('Couldn’t save your points. Try checking again.');
+          setFeedback('Couldn’t save your guess. Try checking again.');
           return;
         }
         setEarnedPoints(result.points);
@@ -257,11 +259,17 @@ export default function RiddleCard({ riddle, onFavorite, isFavorite, onReveal, c
             {!challenge && hintsShown < riddle.hints.length && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Show Hint ${hintsShown + 1}`}
-                style={styles.hintBtn}
+                accessibilityLabel={hintToy ? `Ask ${hintToy.name} for Hint ${hintsShown + 1}` : `Show Hint ${hintsShown + 1}`}
+                style={({ pressed }) => [
+                  styles.hintBtn,
+                  hintToy && [styles.toyHint, { backgroundColor: hintToy.color }],
+                  pressed && hintToy && styles.toyPressed,
+                ]}
                 onPress={showHint}
               >
-                <FontAwesome name="lightbulb-o" color={hintAccent} size={18} aria-hidden />
+                {hintToy
+                  ? <Text style={styles.toyHintEmoji} aria-hidden>{hintToy.emoji}</Text>
+                  : <FontAwesome name="lightbulb-o" color={hintAccent} size={18} aria-hidden />}
                 <Text style={styles.hintBtnText}>Hint {hintsShown + 1}</Text>
               </Pressable>
             )}
@@ -420,6 +428,9 @@ const styles = StyleSheet.create({
     color: '#1E1B4B', backgroundColor: '#FEF3C7',
     fontSize: 13, fontWeight: '800', borderRadius: 9, paddingHorizontal: 8, paddingVertical: 2,
   },
+  toyHint: { minHeight: 58, paddingVertical: 4, borderColor: hintAccent, justifyContent: 'center' },
+  toyHintEmoji: { fontSize: 34, lineHeight: 45, includeFontPadding: false },
+  toyPressed: { transform: [{ scale: 0.96 }] },
   revealBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
   revealBtnText: { color: '#6B7280', fontSize: 14, fontWeight: '700' },
   earnedPoints: {

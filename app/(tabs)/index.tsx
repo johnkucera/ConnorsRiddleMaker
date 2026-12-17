@@ -5,6 +5,7 @@ import RiddleCard from '../../components/RiddleCard';
 import RiddleNavigation from '../../components/RiddleNavigation';
 import ScreenTitle from '../../components/ScreenTitle';
 import { StreakBadge } from '../../components/StreakRewards';
+import { ClawBadge } from '../../components/ClawMachine';
 import { useRiddles } from '../../hooks/useRiddles';
 import { useFavorites } from '../../hooks/useFavorites';
 import { useRewards } from '../../hooks/useRewards';
@@ -55,6 +56,7 @@ export default function HomeScreen() {
         <StreakBadge />
       </View>
 
+      <ClawBadge />
       <RiddleCard
         key={currentRiddle.id}
         riddle={currentRiddle}

@@ -3,6 +3,7 @@ import { Link } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ScreenTitle from '../components/ScreenTitle';
+import { ClawMachine } from '../components/ClawMachine';
 import { RewardsProvider, useRewards } from '../hooks/useRewards';
 import ShopScreen from './(tabs)/shop';
 import TokensScreen from './(tabs)/tokens';
@@ -10,12 +11,13 @@ import TokensScreen from './(tabs)/tokens';
 const sections = [
   { id: 'shop', label: 'Test Shop' },
   { id: 'wheel', label: 'Test Wheel' },
+  { id: 'claw', label: 'Test Claw' },
 ] as const;
 
 function Playground() {
   const { top, bottom } = useSafeAreaInsets();
   const { rewards, ready, resetPlayground } = useRewards();
-  const [section, setSection] = useState<'shop' | 'wheel'>('shop');
+  const [section, setSection] = useState<(typeof sections)[number]['id']>('shop');
   const [resetting, setResetting] = useState(false);
   const [round, setRound] = useState(0);
 
@@ -45,7 +47,7 @@ function Playground() {
             <Text style={styles.resetText}>{resetting ? 'Resetting…' : 'Reset Test Balance'}</Text>
           </Pressable>
         </View>
-        <Text style={styles.description}>Test purchases and spins here. Reset restores 10 tokens and 3,000 points and clears test prizes.</Text>
+        <Text style={styles.description}>Reset clears test prizes and restores 10 tokens, 3,000 points, and one claw grab.</Text>
         <View style={styles.sections}>
           {sections.map(item => {
             const selected = section === item.id;
@@ -63,7 +65,9 @@ function Playground() {
           })}
         </View>
       </View>
-      {section === 'shop' ? <ShopScreen key={round} /> : <TokensScreen key={round} />}
+      {section === 'shop' && <ShopScreen key={round} />}
+      {section === 'wheel' && <TokensScreen key={round} />}
+      {section === 'claw' && <ClawMachine key={round} />}
     </View>
   );
 }

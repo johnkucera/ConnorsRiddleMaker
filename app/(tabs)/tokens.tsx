@@ -4,9 +4,11 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { Link } from 'expo-router';
 import PrizeCard from '../../components/PrizeCard';
 import ScreenTitle from '../../components/ScreenTitle';
 import { jackpotOdds, jackpotPoints, tokenPrizeIds, wheelPoints } from '../../constants/Rewards';
+import { clawGrabCost } from '../../constants/ClawToys';
 import { useRewards } from '../../hooks/useRewards';
 
 const colors = ['#FEF3C7', '#BBF7D0', '#BFDBFE', '#E9D5FF', '#FBCFE8', '#FED7AA'];
@@ -100,6 +102,14 @@ export default function TokensScreen() {
         </Text>
       </View>
       <Text style={styles.instructions}>Solve surprise challenges to earn tokens. Spend one to spin for points, or save up for a prize.</Text>
+      {!playground && (
+        <Link href="/claw" asChild>
+          <Pressable style={styles.clawLink} accessibilityRole="link">
+            <FontAwesome name="gamepad" size={18} color="#5B21B6" aria-hidden />
+            <Text style={styles.clawLinkText}>Claw Machine · {clawGrabCost} tokens per grab ›</Text>
+          </Pressable>
+        </Link>
+      )}
 
       <View style={styles.wheelCard}>
         <Text style={styles.jackpotLabel}>★ Jackpot · 1 in {jackpotOdds}</Text>
@@ -180,6 +190,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16,
   },
   instructions: { marginTop: 8, marginBottom: 16, color: '#4B5563', fontSize: 14, lineHeight: 21 },
+  clawLink: {
+    minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8,
+    borderRadius: 14, paddingHorizontal: 12, marginBottom: 12, backgroundColor: '#EDE9FE',
+  },
+  clawLinkText: { flexShrink: 1, color: '#5B21B6', fontSize: 14, fontWeight: '800' },
   wheelCard: {
     alignItems: 'center', gap: 12, borderRadius: 20, backgroundColor: '#FFFFFF',
     borderWidth: 2, borderColor: '#E9E5F5', padding: 12,

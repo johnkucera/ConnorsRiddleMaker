@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import RiddleCard from '../../components/RiddleCard';
 import RiddleNavigation from '../../components/RiddleNavigation';
 import ScreenTitle from '../../components/ScreenTitle';
+import { ClawBadge } from '../../components/ClawMachine';
 import { useRiddles } from '../../hooks/useRiddles';
 import { useFavorites } from '../../hooks/useFavorites';
 import { useRewards } from '../../hooks/useRewards';
@@ -152,6 +153,7 @@ export default function BrowseScreen() {
         contentContainerStyle={styles.cardArea}
         keyboardShouldPersistTaps="handled"
       >
+        <ClawBadge />
         {currentRiddle ? (
           <RiddleCard
             key={currentRiddle.id}

@@ -6,6 +6,8 @@ import {
 } from '../constants/Rewards';
 import type { CompanionId, DecorationId, PrizeId, ShopPrize } from '../constants/Rewards';
 import { challengeInterval, challengeRiddles, challengesById } from '../constants/Challenges';
+import { clawGrabCost, clawToyIds } from '../constants/ClawToys';
+import type { ClawToyId } from '../constants/ClawToys';
 import type { Riddle } from '../constants/types';
 import { matchesRiddleAnswer } from '../utils/riddleAnswers';
 import { riddleScoringId } from '../utils/riddleIdentity';
@@ -13,6 +15,8 @@ import {
   addStreakFreeze, claimableStreakTokens, emptyStreak, localDate, playStreakDay, readStreak, streakFreezeCost, streakMilestones,
 } from '../utils/streaks';
 import type { StreakData, StreakRewardId } from '../utils/streaks';
+import { addCorrectAnswer, emptyClaw, readClaw } from '../utils/clawProgress';
+import type { ClawProgress } from '../utils/clawProgress';
 import { getItem, setItem } from './storage';
 
 const STORAGE_KEY = 'riddle-rewards';
@@ -32,14 +36,16 @@ interface Rewards {
   active: DecorationId;
   companion: CompanionId | null;
   streak: StreakData;
+  claw: ClawProgress;
 }
 
 const initialRewards: Rewards = {
   balance: 0, rewardedRiddles: [], revealedRiddles: [], owned: ['classic'], active: 'classic', companion: null,
   tokens: 0, freeSpins: 0, lastSpin: null, activeChallengeId: null, riddlesUntilChallenge: null, advancedRiddles: [],
   streak: emptyStreak,
+  claw: emptyClaw,
 };
-const playgroundStart: Rewards = { ...initialRewards, balance: 3000, tokens: 10 };
+const playgroundStart: Rewards = { ...initialRewards, balance: 3000, tokens: 10, claw: { ...emptyClaw, grabs: 1 } };
 
 type UpdateStatus = 'saved' | 'unchanged' | 'failed';
 type GuessResult = { status: 'correct'; points: number } | { status: 'incorrect' | 'failed' };
@@ -60,6 +66,9 @@ interface RewardsContextValue {
   recordToday: () => Promise<UpdateStatus>;
   claimStreakReward: (id: StreakRewardId) => Promise<UpdateStatus>;
   buyStreakFreeze: () => Promise<UpdateStatus>;
+  grabClawToy: (id: ClawToyId) => Promise<UpdateStatus>;
+  buyClawGrab: () => Promise<UpdateStatus>;
+  equipClawToy: (id: ClawToyId) => Promise<UpdateStatus>;
 }
 
 const RewardsContext = createContext<RewardsContextValue | null>(null);
@@ -105,6 +114,7 @@ async function loadRewards(storageKey: string, fallback: Rewards): Promise<Rewar
       active: decorationIds.find(id => id === data?.active && owned.includes(id)) ?? 'classic',
       companion: companionIds.find(id => id === data?.companion && owned.includes(id)) ?? null,
       streak,
+      claw: data?.claw ? readClaw(data.claw) : fallback.claw,
     };
   } catch {
     return fallback;
@@ -167,23 +177,29 @@ export function RewardsProvider({ children, playground = false }: PropsWithChild
 
   async function checkGuess(riddle: Riddle, guess: string): Promise<GuessResult> {
     const challenge = challengesById.get(riddle.id);
-    if (!matchesRiddleAnswer(guess, challenge ?? riddle, Boolean(challenge))) return { status: 'incorrect' };
-
     const id = riddleScoringId(riddle.id);
+    const correct = matchesRiddleAnswer(guess, challenge ?? riddle, Boolean(challenge));
+    if (!correct && challenge) return { status: 'incorrect' };
+
     const points = challenge ? 0 : riddlePoints[riddle.difficulty];
     const status = await updateRewards(current => {
       if ((challenge && current.activeChallengeId !== id)
         || current.rewardedRiddles.includes(id) || current.revealedRiddles.includes(id)) {
         return current;
       }
+      if (!correct) {
+        return current.claw.correctInRow === 0 ? current : { ...current, claw: { ...current.claw, correctInRow: 0 } };
+      }
       return {
         ...current,
         balance: current.balance + points,
         tokens: current.tokens + (challenge ? 1 : 0),
         rewardedRiddles: [...current.rewardedRiddles, id],
+        claw: challenge ? current.claw : addCorrectAnswer(current.claw),
       };
     });
     if (status === 'failed') return { status };
+    if (!correct) return { status: 'incorrect' };
     return { status: 'correct', points: status === 'saved' ? points : 0 };
   }
 
@@ -191,7 +207,11 @@ export function RewardsProvider({ children, playground = false }: PropsWithChild
     const id = riddleScoringId(riddleId);
     const status = await updateRewards(current => {
       if (current.revealedRiddles.includes(id) || current.rewardedRiddles.includes(id)) return current;
-      return { ...current, revealedRiddles: [...current.revealedRiddles, id] };
+      return {
+        ...current,
+        revealedRiddles: [...current.revealedRiddles, id],
+        claw: challengesById.has(riddleId) ? current.claw : { ...current.claw, correctInRow: 0 },
+      };
     });
     return status !== 'failed';
   }
@@ -311,11 +331,36 @@ export function RewardsProvider({ children, playground = false }: PropsWithChild
     } : current);
   }
 
+  function grabClawToy(id: ClawToyId) {
+    return updateRewards(current => {
+      const { claw } = current;
+      if (claw.grabs === 0 || claw.toys.includes(id) || !clawToyIds.includes(id)) return current;
+      return { ...current, claw: { ...claw, grabs: claw.grabs - 1, toys: [...claw.toys, id], helper: id } };
+    });
+  }
+
+  function buyClawGrab() {
+    return updateRewards(current => {
+      const { claw } = current;
+      if (current.tokens < clawGrabCost || claw.grabs + claw.toys.length >= clawToyIds.length) return current;
+      return { ...current, tokens: current.tokens - clawGrabCost, claw: { ...claw, grabs: claw.grabs + 1 } };
+    });
+  }
+
+  function equipClawToy(id: ClawToyId) {
+    return updateRewards(current => {
+      const { claw } = current;
+      if (!claw.toys.includes(id)) return current;
+      const helper = claw.helper === id ? null : id;
+      return { ...current, claw: { ...claw, helper } };
+    });
+  }
+
   return (
     <RewardsContext.Provider value={{
       rewards, ready, saveFailed, playground, checkGuess, revealWithoutPoints, equipPrize, hideCompanion,
       advanceRiddle, finishChallenge, spinWheel, resetPlayground,
-      recordToday, claimStreakReward, buyStreakFreeze,
+      recordToday, claimStreakReward, buyStreakFreeze, grabClawToy, buyClawGrab, equipClawToy,
     }}>
       {children}
     </RewardsContext.Provider>
