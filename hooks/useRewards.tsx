@@ -6,7 +6,7 @@ import {
 } from '../constants/Rewards';
 import type { CompanionId, DecorationId, PrizeId, ShopPrize } from '../constants/Rewards';
 import { challengeInterval, challengeRiddles, challengesById } from '../constants/Challenges';
-import { clawGrabCost, clawToyIds } from '../constants/ClawToys';
+import { clawGrabCost, clawToyIds, uncollectedClawToys } from '../constants/ClawToys';
 import type { ClawToyId } from '../constants/ClawToys';
 import type { Riddle } from '../constants/types';
 import { matchesRiddleAnswer } from '../utils/riddleAnswers';
@@ -52,6 +52,7 @@ const initialRewards: Rewards = {
 const playgroundStart: Rewards = { ...initialRewards, balance: 3000, tokens: 10, claw: { ...emptyClaw, grabs: 1 } };
 
 type UpdateStatus = 'saved' | 'unchanged' | 'failed';
+type ClawGrabResult = { status: 'saved'; toy: ClawToyId } | { status: 'unchanged' | 'failed' };
 type GuessResult = { status: 'correct'; points: number } | { status: 'incorrect' | 'failed' };
 
 interface RewardsContextValue {
@@ -70,7 +71,7 @@ interface RewardsContextValue {
   recordToday: () => Promise<UpdateStatus>;
   claimStreakReward: (id: StreakRewardId) => Promise<UpdateStatus>;
   buyStreakFreeze: () => Promise<UpdateStatus>;
-  grabClawToy: (id: ClawToyId) => Promise<UpdateStatus>;
+  grabClawToy: () => Promise<ClawGrabResult>;
   buyClawGrab: () => Promise<UpdateStatus>;
   equipClawToy: (id: ClawToyId) => Promise<UpdateStatus>;
   slideKeychain: () => Promise<UpdateStatus>;
@@ -338,12 +339,18 @@ export function RewardsProvider({ children, playground = false }: PropsWithChild
     } : current);
   }
 
-  function grabClawToy(id: ClawToyId) {
-    return updateRewards(current => {
+  async function grabClawToy(): Promise<ClawGrabResult> {
+    let toy: ClawToyId | undefined;
+    const status = await updateRewards(current => {
       const { claw } = current;
-      if (claw.grabs === 0 || claw.toys.includes(id) || !clawToyIds.includes(id)) return current;
-      return { ...current, claw: { ...claw, grabs: claw.grabs - 1, toys: [...claw.toys, id], helper: id } };
+      if (claw.grabs === 0) return current;
+      const available = uncollectedClawToys(claw.toys);
+      toy = available[Math.floor(Math.random() * available.length)];
+      if (!toy) return current;
+      return { ...current, claw: { ...claw, grabs: claw.grabs - 1, toys: [...claw.toys, toy], helper: toy } };
     });
+    if (status === 'saved' && toy) return { status, toy };
+    return { status: status === 'failed' ? 'failed' : 'unchanged' };
   }
 
   function buyClawGrab() {

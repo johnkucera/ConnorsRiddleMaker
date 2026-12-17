@@ -1,14 +1,18 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AccessibilityInfo, Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, View,
+  AccessibilityInfo, Animated, Easing, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Link } from 'expo-router';
-import { clawGoal, clawGrabCost, clawToyIds, clawToys } from '../constants/ClawToys';
+import { clawGoal, clawGrabCost, clawToyIds, clawToys, uncollectedClawToys } from '../constants/ClawToys';
 import type { ClawToyId } from '../constants/ClawToys';
 import { useRewards } from '../hooks/useRewards';
 import ScreenTitle from './ScreenTitle';
+
+const railInset = 0.12;
+const railSpan = 1 - 2 * railInset;
+const arrowStep = 0.125;
 
 export function ClawBadge() {
   const { rewards: { claw } } = useRewards();
@@ -29,27 +33,53 @@ export function ClawBadge() {
 export function ClawMachine() {
   const { rewards: { claw, tokens }, ready, playground, grabClawToy, buyClawGrab, equipClawToy } = useRewards();
   const { top, bottom } = useSafeAreaInsets();
-  const [lane, setLane] = useState(1);
-  const [picking, setPicking] = useState<{ id: ClawToyId; tray: ClawToyId[]; lane: number } | null>(null);
+  const [position, setPosition] = useState(0.5);
+  const [picking, setPicking] = useState<{ owned: ClawToyId[]; toy?: ClawToyId } | null>(null);
   const [message, setMessage] = useState('');
   const [trading, setTrading] = useState(false);
   const [tradeNotice, setTradeNotice] = useState('');
   const busy = useRef(false);
   const mounted = useRef(true);
   const sweep = useRef(new Animated.Value(0)).current;
-  const available = clawToyIds.filter(id => !claw.toys.includes(id));
-  const tray = picking?.tray ?? available.slice(0, 3);
-  const targetLane = picking?.lane ?? Math.max(0, Math.min(lane, tray.length - 1));
-  const target = tray[targetLane];
+  const currentPosition = useRef(0.5);
+  const glassWidth = useRef(0);
+  const dragStart = useRef({ x: 0, position: 0.5 });
+  const canDrag = useRef(false);
+  const available = uncollectedClawToys(claw.toys);
+  const visibleToys = picking?.owned ?? claw.toys;
+  const stock = (picking ? uncollectedClawToys(visibleToys) : available).slice(0, 8);
   const remaining = clawGoal - (claw.correctInRow % clawGoal);
-  const canGrab = ready && !picking && !trading && claw.grabs > 0 && !!target;
+  const canAim = ready && !picking && !trading && stock.length > 0;
+  const canGrab = canAim && claw.grabs > 0;
   const hasMoreToBuy = claw.grabs < available.length;
   const canTrade = ready && !trading && !picking && hasMoreToBuy && tokens >= clawGrabCost;
-  const travel = sweep.interpolate({ inputRange: [0, 0.44, 0.56, 1], outputRange: [0, 98, 98, 0] });
-  const jaw = sweep.interpolate({ inputRange: [0, 0.44, 0.56, 1], outputRange: ['20deg', '20deg', '4deg', '4deg'] });
-  const otherJaw = sweep.interpolate({ inputRange: [0, 0.44, 0.56, 1], outputRange: ['-20deg', '-20deg', '-4deg', '-4deg'] });
-  const carried = sweep.interpolate({ inputRange: [0, 0.55, 0.56, 1], outputRange: [0, 0, 1, 1] });
-  const onShelf = sweep.interpolate({ inputRange: [0, 0.55, 0.56, 1], outputRange: [1, 1, 0, 0] });
+  const travel = sweep.interpolate({ inputRange: [0, 0.42, 0.58, 1], outputRange: [0, 204, 204, 0] });
+  const jaw = sweep.interpolate({ inputRange: [0, 0.42, 0.58, 1], outputRange: ['23deg', '23deg', '3deg', '3deg'] });
+  const otherJaw = sweep.interpolate({ inputRange: [0, 0.42, 0.58, 1], outputRange: ['-23deg', '-23deg', '-3deg', '-3deg'] });
+  const carried = sweep.interpolate({ inputRange: [0, 0.57, 0.64, 1], outputRange: [0, 0, 1, 1] });
+
+  const moveClaw = useCallback((next: number) => {
+    const clamped = Math.min(1, Math.max(0, next));
+    currentPosition.current = clamped;
+    setPosition(clamped);
+  }, []);
+
+  const pan = useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponderCapture: event => {
+      dragStart.current = { x: event.nativeEvent.pageX, position: currentPosition.current };
+      return false;
+    },
+    onMoveShouldSetPanResponderCapture: (_, { dx, dy }) =>
+      canDrag.current && !busy.current && Math.abs(dx) > 7 && Math.abs(dx) > Math.abs(dy),
+    onPanResponderMove: event => {
+      const { x, position: start } = dragStart.current;
+      if (!busy.current && glassWidth.current > 0) {
+        moveClaw(start + (event.nativeEvent.pageX - x) / (glassWidth.current * railSpan));
+      }
+    },
+  }), [moveClaw]);
+
+  useEffect(() => { canDrag.current = canAim; }, [canAim]);
 
   useEffect(() => {
     mounted.current = true;
@@ -63,42 +93,44 @@ export function ClawMachine() {
     if (busy.current || !canTrade) return;
     busy.current = true;
     setTrading(true);
+    setMessage('');
     setTradeNotice('');
     const status = await buyClawGrab();
     if (!mounted.current) return;
     busy.current = false;
     setTrading(false);
-    if (status === 'saved') setTradeNotice('One grab added. Aim the claw at a toy and tap Grab Toy.');
+    if (status === 'saved') setTradeNotice('One grab added. Move the claw and tap Grab Toy.');
     else if (status === 'failed') setTradeNotice('Couldn’t save the trade. Try again.');
   }
 
   async function grab() {
-    if (busy.current || !canGrab || !target) return;
+    if (busy.current || !canGrab) return;
     busy.current = true;
     setMessage('');
     setTradeNotice('');
     sweep.setValue(0);
-    setPicking({ id: target, tray, lane: targetLane });
-    const status = await grabClawToy(target);
+    setPicking({ owned: claw.toys });
+    const result = await grabClawToy();
     if (!mounted.current) return;
 
     function finish() {
       if (!mounted.current) return;
       setPicking(null);
       busy.current = false;
-      if (status === 'saved') setMessage(`You grabbed ${clawToys[target].name}! Tap your new toy for hints on riddles.`);
-      else setMessage(status === 'failed' ? 'Couldn’t save your toy. Try grabbing again.' : 'That toy is no longer available.');
+      if (result.status === 'saved') setMessage(`You grabbed ${clawToys[result.toy].name}!`);
+      else setMessage(result.status === 'failed' ? 'Couldn’t save your toy. Try grabbing again.' : 'No grabs are available right now.');
       sweep.setValue(0);
     }
 
-    if (status !== 'saved' || await AccessibilityInfo.isReduceMotionEnabled().catch(() => true)) {
+    if (result.status !== 'saved' || await AccessibilityInfo.isReduceMotionEnabled().catch(() => true)) {
       finish();
       return;
     }
     if (!mounted.current) return;
 
+    setPicking({ owned: claw.toys, toy: result.toy });
     Animated.timing(sweep, {
-      toValue: 1, duration: 1300, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web',
+      toValue: 1, duration: 1500, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web',
     }).start(finish);
   }
 
@@ -106,6 +138,7 @@ export function ClawMachine() {
   if (claw.grabs > 0) status = `${claw.grabs} ${claw.grabs === 1 ? 'grab' : 'grabs'} ready`;
   if (available.length === 0) status = 'You collected every toy!';
   if (!ready) status = 'Loading your progress…';
+  if (picking) status = 'Grabbing a mystery toy…';
 
   return (
     <ScrollView
@@ -150,30 +183,26 @@ export function ClawMachine() {
         <View style={styles.marquee}>
           <Text style={styles.status} accessibilityLiveRegion="polite">{status}</Text>
         </View>
-        <View style={styles.glass}>
+        <Text style={styles.howTo}>Drag the claw or use the arrows. Every grab wins a random toy you still need.</Text>
+        <View
+          {...pan.panHandlers}
+          onLayout={event => { glassWidth.current = event.nativeEvent.layout.width; }}
+          style={styles.glass}
+        >
           <View pointerEvents="none" style={styles.glare} />
           <View pointerEvents="none" style={styles.rail} />
-          <View style={styles.shelf} />
-          <View style={styles.tray}>
-            {tray.map((id, index) => (
-              <Pressable
-                key={id}
-                accessibilityRole="button"
-                accessibilityLabel={`${index === targetLane ? 'Claw aimed at' : 'Aim at'} ${clawToys[id].name}`}
-                disabled={!canGrab}
-                onPress={() => setLane(index)}
-                style={[styles.slot, { backgroundColor: clawToys[id].color }, index === targetLane && styles.activeSlot]}
-              >
-                <Animated.Text aria-hidden style={[styles.miniToy, picking?.id === id && { opacity: onShelf }]}>
-                  {clawToys[id].emoji}
-                </Animated.Text>
-              </Pressable>
+          <View pointerEvents="none" style={styles.shelf} />
+          <View pointerEvents="none" aria-hidden style={styles.tray}>
+            {stock.map(id => (
+              <View key={id} style={[styles.slot, { backgroundColor: clawToys[id].color }]}>
+                <Text style={styles.miniToy}>{clawToys[id].emoji}</Text>
+              </View>
             ))}
           </View>
-          {target && (
+          {stock.length > 0 && (
             <View
-              pointerEvents="none" aria-hidden
-              style={[styles.carriage, { left: targetLane === 0 ? '0%' : targetLane === 1 ? '33.333%' : '66.666%' }]}
+              pointerEvents="none" accessible accessibilityRole="image" accessibilityLabel="Claw grabber"
+              style={[styles.carriage, { left: `${(railInset + position * railSpan) * 100}%` }]}
             >
               <Animated.View style={[styles.claw, { transform: [{ translateY: travel }] }]}>
                 <View style={styles.cable} />
@@ -182,10 +211,10 @@ export function ClawMachine() {
                   <Animated.View style={[styles.finger, styles.leftFinger, { transform: [{ rotate: jaw }] }]} />
                   <Animated.View style={[styles.finger, styles.rightFinger, { transform: [{ rotate: otherJaw }] }]} />
                 </View>
-                {picking && (
-                  <Animated.Text style={[styles.miniToy, styles.carried, { opacity: carried }]}>
-                    {clawToys[picking.id].emoji}
-                  </Animated.Text>
+                {picking?.toy && (
+                  <Animated.View style={[styles.carried, { opacity: carried, backgroundColor: clawToys[picking.toy].color }]}>
+                    <Text style={styles.miniToy}>{clawToys[picking.toy].emoji}</Text>
+                  </Animated.View>
                 )}
               </Animated.View>
             </View>
@@ -194,8 +223,8 @@ export function ClawMachine() {
         <View style={styles.controls}>
           <Pressable
             accessibilityRole="button" accessibilityLabel="Move claw left"
-            disabled={!canGrab || targetLane === 0} onPress={() => setLane(targetLane - 1)}
-            style={[styles.arrow, (!canGrab || targetLane === 0) && styles.disabled]}
+            disabled={!canAim || position === 0} onPress={() => moveClaw(currentPosition.current - arrowStep)}
+            style={[styles.arrow, (!canAim || position === 0) && styles.disabled]}
           >
             <FontAwesome name="chevron-left" size={16} color="#FFFFFF" aria-hidden />
           </Pressable>
@@ -208,20 +237,23 @@ export function ClawMachine() {
           </Pressable>
           <Pressable
             accessibilityRole="button" accessibilityLabel="Move claw right"
-            disabled={!canGrab || targetLane >= tray.length - 1} onPress={() => setLane(targetLane + 1)}
-            style={[styles.arrow, (!canGrab || targetLane >= tray.length - 1) && styles.disabled]}
+            disabled={!canAim || position === 1} onPress={() => moveClaw(currentPosition.current + arrowStep)}
+            style={[styles.arrow, (!canAim || position === 1) && styles.disabled]}
           >
             <FontAwesome name="chevron-right" size={16} color="#FFFFFF" aria-hidden />
           </Pressable>
         </View>
       </View>
       {!!message && <Text style={styles.notice} accessibilityLiveRegion="polite">{message}</Text>}
-      {claw.toys.length > 0 && (
+      {visibleToys.length > 0 && (
         <View style={styles.collection}>
-          <Text accessibilityRole="header" style={styles.collectionTitle}>Your Hint Toys</Text>
+          <View style={styles.headingRow}>
+            <Text accessibilityRole="header" style={styles.collectionTitle}>Your Hint Toys</Text>
+            <Text style={styles.collectionCount}>{visibleToys.length} of {clawToyIds.length}</Text>
+          </View>
           <Text style={styles.instructions}>Choose a toy to put it beside the hint button. Tap the same toy here to put it away.</Text>
           <View style={styles.toys}>
-            {claw.toys.map(id => (
+            {visibleToys.map(id => (
               <Pressable
                 key={id} accessibilityRole="button" accessibilityLabel={`${claw.helper === id ? 'Put away' : 'Use'} ${clawToys[id].name}`}
                 disabled={!!picking}
@@ -251,7 +283,7 @@ const styles = StyleSheet.create({
   badgeCount: { color: '#064E3B', fontSize: 14, fontWeight: '800' },
   badgeLink: { color: '#065F46', fontSize: 13, fontWeight: '800' },
   screen: { flex: 1, backgroundColor: '#F8F7FF' },
-  content: { width: '100%', maxWidth: 540, alignSelf: 'center', paddingHorizontal: 20, gap: 10 },
+  content: { width: '100%', maxWidth: 660, alignSelf: 'center', paddingHorizontal: 16, gap: 10 },
   headingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   title: { flexShrink: 1 },
   wallet: {
@@ -268,37 +300,47 @@ const styles = StyleSheet.create({
   tradeText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800', textAlign: 'center' },
   tradeDisabled: { backgroundColor: '#EDE9FE' },
   tradeTextDisabled: { color: '#5C517A' },
-  cabinet: { borderWidth: 3, borderColor: '#4338CA', borderRadius: 24, backgroundColor: '#312E81', padding: 9, gap: 7 },
-  marquee: { backgroundColor: '#F4A8DA', minHeight: 40, justifyContent: 'center', borderRadius: 12, paddingHorizontal: 8 },
-  status: { textAlign: 'center', color: '#4A1245', fontSize: 15, fontWeight: '800' },
-  glass: { height: 204, overflow: 'hidden', backgroundColor: '#D9F7FF', borderRadius: 12, borderWidth: 2, borderColor: '#9CF0FF' },
-  glare: {
-    position: 'absolute', top: -48, left: '14%', width: 26, height: 285,
-    backgroundColor: '#EFFBFF', transform: [{ rotate: '32deg' }],
+  cabinet: { borderWidth: 3, borderColor: '#5B43C2', borderRadius: 24, backgroundColor: '#241B57', padding: 9, gap: 8 },
+  marquee: { backgroundColor: '#FFD1EA', minHeight: 42, justifyContent: 'center', borderRadius: 12, paddingHorizontal: 8 },
+  status: { textAlign: 'center', color: '#4A1245', fontSize: 16, fontWeight: '800' },
+  howTo: { color: '#F0E9FF', textAlign: 'center', fontSize: 13, lineHeight: 18, paddingHorizontal: 8 },
+  glass: {
+    height: 314, overflow: 'hidden', backgroundColor: '#DBF4FF', borderRadius: 12, borderWidth: 2, borderColor: '#9CF0FF',
+    ...Platform.select({ web: { touchAction: 'pan-y' } }),
   },
-  rail: { position: 'absolute', top: 10, left: 8, right: 8, height: 8, borderRadius: 4, backgroundColor: '#64748B' },
-  shelf: { position: 'absolute', bottom: 0, height: 22, width: '100%', backgroundColor: '#67B6DB' },
-  tray: { position: 'absolute', bottom: 14, left: 0, right: 0, flexDirection: 'row' },
-  slot: { width: '33.333%', height: 58, borderWidth: 2, borderColor: '#D9F7FF', borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  activeSlot: { borderColor: '#4338CA' },
-  miniToy: { fontSize: 32, lineHeight: 44, includeFontPadding: false },
-  carriage: { position: 'absolute', top: 27, width: '33.333%', alignItems: 'center' },
+  glare: {
+    position: 'absolute', top: -58, left: '20%', width: 38, height: 405,
+    backgroundColor: '#EFFBFF', transform: [{ rotate: '33deg' }],
+  },
+  rail: { position: 'absolute', top: 13, left: 10, right: 10, height: 10, zIndex: 1, borderRadius: 5, backgroundColor: '#4D5680' },
+  shelf: { position: 'absolute', bottom: 0, height: 24, width: '100%', backgroundColor: '#86BCDF' },
+  tray: {
+    position: 'absolute', bottom: 13, left: 6, right: 6,
+    flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4,
+  },
+  slot: { width: '23%', height: 56, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  miniToy: { fontSize: 35, lineHeight: 45, includeFontPadding: false },
+  carriage: { position: 'absolute', top: 31, width: 60, marginLeft: -30, alignItems: 'center' },
   claw: { alignItems: 'center' },
-  cable: { position: 'absolute', top: -120, width: 4, height: 124, borderRadius: 2, backgroundColor: '#475569' },
-  joint: { width: 23, height: 11, borderRadius: 4, backgroundColor: '#4338CA' },
-  jaws: { flexDirection: 'row', gap: 5 },
-  finger: { width: 9, height: 23, borderColor: '#64748B', borderBottomWidth: 4, transformOrigin: '50% 0%' },
-  leftFinger: { borderLeftWidth: 4, borderBottomLeftRadius: 9 },
-  rightFinger: { borderRightWidth: 4, borderBottomRightRadius: 9 },
-  carried: { position: 'absolute', top: 19 },
+  cable: { position: 'absolute', top: -237, width: 5, height: 242, borderRadius: 2, backgroundColor: '#4D5680' },
+  joint: { width: 31, height: 14, borderRadius: 5, backgroundColor: '#5B21B6' },
+  jaws: { flexDirection: 'row', gap: 6, zIndex: 1 },
+  finger: { width: 12, height: 33, borderColor: '#6C76A2', borderBottomWidth: 5, transformOrigin: '50% 0%' },
+  leftFinger: { borderLeftWidth: 5, borderBottomLeftRadius: 11 },
+  rightFinger: { borderRightWidth: 5, borderBottomRightRadius: 11 },
+  carried: {
+    position: 'absolute', top: 29, width: 48, height: 48, borderRadius: 19,
+    alignItems: 'center', justifyContent: 'center',
+  },
   controls: { flexDirection: 'row', gap: 8 },
-  arrow: { width: 46, minHeight: 46, borderRadius: 12, backgroundColor: '#4F46E5', justifyContent: 'center', alignItems: 'center' },
-  grabButton: { flex: 1, minHeight: 46, justifyContent: 'center', alignItems: 'center', borderRadius: 12, backgroundColor: '#FDE68A' },
+  arrow: { width: 52, minHeight: 50, borderRadius: 12, backgroundColor: '#4F46E5', justifyContent: 'center', alignItems: 'center' },
+  grabButton: { flex: 1, minHeight: 50, justifyContent: 'center', alignItems: 'center', borderRadius: 12, backgroundColor: '#FDE68A' },
   grabText: { color: '#2E2148', fontSize: 15, fontWeight: '800' },
   disabled: { backgroundColor: '#A5A6C5' },
   notice: { color: '#065F46', fontWeight: '800', lineHeight: 20 },
   collection: { marginTop: 4, gap: 8 },
   collectionTitle: { color: '#1E1B4B', fontSize: 20, fontWeight: '800' },
+  collectionCount: { color: '#5B21B6', fontSize: 13, fontWeight: '800' },
   toys: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   toyTile: {
     width: '30%', flexGrow: 1, minHeight: 86, padding: 6, alignItems: 'center',
