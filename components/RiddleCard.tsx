@@ -16,7 +16,7 @@ import { clawToys } from '../constants/ClawToys';
 import { useRewards } from '../hooks/useRewards';
 import { useSpeechInput } from '../hooks/useSpeechInput';
 import { riddleScoringId } from '../utils/riddleIdentity';
-import PrizeCompanion from './PrizeCompanion';
+import RiddleKeychain from './RiddleKeychain';
 
 const hintAccent = '#6B21A8';
 
@@ -179,9 +179,7 @@ export default function RiddleCard({ riddle, onFavorite, isFavorite, onReveal, c
       )}
 
       {rewards.companion && (
-        <View style={styles.keychain}>
-          <PrizeCompanion key={rewards.companion} companion={companions[rewards.companion]} />
-        </View>
+        <RiddleKeychain key={rewards.companion} companion={companions[rewards.companion]} />
       )}
 
       {showAnswer && (challenge ? alreadyEarned : earnedPoints !== null) && (
@@ -312,7 +310,6 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 6,
   },
-  keychain: { alignSelf: 'flex-end', marginTop: -8, marginRight: 16, zIndex: 7 },
   topRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',

@@ -115,7 +115,7 @@ export default function PrizeCompanion({ companion, preview = false }: Props) {
 }
 
 const styles = StyleSheet.create({
-  companion: { alignItems: 'center', paddingTop: 5, paddingBottom: 8 },
+  companion: { alignItems: 'center', paddingTop: 5, paddingBottom: 20 },
   preview: { paddingBottom: 23 },
   chain: { alignItems: 'center', transformOrigin: '50% 0%' },
   ring: {
@@ -138,5 +138,5 @@ const styles = StyleSheet.create({
     backgroundColor: '#F3E8FF', color: '#4C1D95', fontSize: 12, fontWeight: '800',
   },
   previewReaction: { alignSelf: 'center', bottom: 0 },
-  cardReaction: { right: '100%', marginRight: 12, bottom: 19 },
+  cardReaction: { bottom: 0 },
 });

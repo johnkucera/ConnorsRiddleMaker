@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import PrizeCard from '../../components/PrizeCard';
+import RiddleKeychain from '../../components/RiddleKeychain';
 import ScreenTitle from '../../components/ScreenTitle';
 import { StreakFreezeCard } from '../../components/StreakRewards';
 import { companionIds, companions, decorationIds, riddlePoints, tokenPrizeIds } from '../../constants/Rewards';
@@ -53,6 +54,12 @@ export default function ShopScreen() {
             )}
           </View>
           {title === 'Companions' && <Text style={styles.companionHelp}>Tap a charm to see it move and hear its sound.</Text>}
+          {title === 'Companions' && playground && rewards.companion && (
+            <View style={styles.testKeychain}>
+              <Text style={styles.sectionTitle}>Try your keychain</Text>
+              <RiddleKeychain key={rewards.companion} companion={companions[rewards.companion]} />
+            </View>
+          )}
           {ids.map(id => <PrizeCard key={id} id={id} />)}
         </View>
       ))}
@@ -80,6 +87,7 @@ const styles = StyleSheet.create({
   sectionHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   sectionTitle: { color: '#1E1B4B', fontSize: 20, fontWeight: '800' },
   companionHelp: { color: '#4B5563', fontSize: 13 },
+  testKeychain: { padding: 12, gap: 12, borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: '#E9E5F5' },
   hideButton: { minHeight: 44, justifyContent: 'center' },
   hideLabel: { color: '#6B21A8', fontSize: 13, fontWeight: '700' },
   error: { color: '#9F1239', fontSize: 14, marginBottom: 10 },

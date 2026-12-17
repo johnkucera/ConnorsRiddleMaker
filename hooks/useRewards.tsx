@@ -17,6 +17,8 @@ import {
 import type { StreakData, StreakRewardId } from '../utils/streaks';
 import { addCorrectAnswer, emptyClaw, readClaw } from '../utils/clawProgress';
 import type { ClawProgress } from '../utils/clawProgress';
+import { emptyKeychainDrop, keychainCooldown, keychainDropDuration, keychainPrizes, readKeychainDrop, rollKeychainPrize } from '../utils/keychainDrops';
+import type { KeychainDrop } from '../utils/keychainDrops';
 import { getItem, setItem } from './storage';
 
 const STORAGE_KEY = 'riddle-rewards';
@@ -37,6 +39,7 @@ interface Rewards {
   companion: CompanionId | null;
   streak: StreakData;
   claw: ClawProgress;
+  keychainDrop: KeychainDrop;
 }
 
 const initialRewards: Rewards = {
@@ -44,6 +47,7 @@ const initialRewards: Rewards = {
   tokens: 0, freeSpins: 0, lastSpin: null, activeChallengeId: null, riddlesUntilChallenge: null, advancedRiddles: [],
   streak: emptyStreak,
   claw: emptyClaw,
+  keychainDrop: emptyKeychainDrop,
 };
 const playgroundStart: Rewards = { ...initialRewards, balance: 3000, tokens: 10, claw: { ...emptyClaw, grabs: 1 } };
 
@@ -69,6 +73,8 @@ interface RewardsContextValue {
   grabClawToy: (id: ClawToyId) => Promise<UpdateStatus>;
   buyClawGrab: () => Promise<UpdateStatus>;
   equipClawToy: (id: ClawToyId) => Promise<UpdateStatus>;
+  slideKeychain: () => Promise<UpdateStatus>;
+  claimKeychainDrop: (offeredAt: number) => Promise<UpdateStatus>;
 }
 
 const RewardsContext = createContext<RewardsContextValue | null>(null);
@@ -115,6 +121,7 @@ async function loadRewards(storageKey: string, fallback: Rewards): Promise<Rewar
       companion: companionIds.find(id => id === data?.companion && owned.includes(id)) ?? null,
       streak,
       claw: data?.claw ? readClaw(data.claw) : fallback.claw,
+      keychainDrop: readKeychainDrop(data?.keychainDrop),
     };
   } catch {
     return fallback;
@@ -356,11 +363,37 @@ export function RewardsProvider({ children, playground = false }: PropsWithChild
     });
   }
 
+  function slideKeychain() {
+    return updateRewards(current => {
+      const { offeredAt } = current.keychainDrop;
+      const now = Date.now();
+      if (!current.companion || (offeredAt !== null && now < offeredAt + keychainCooldown)) return current;
+      return { ...current, keychainDrop: { offeredAt: now, prize: rollKeychainPrize() } };
+    });
+  }
+
+  function claimKeychainDrop(offeredAt: number) {
+    return updateRewards(current => {
+      const drop = current.keychainDrop;
+      if (!current.companion || !drop.prize || drop.offeredAt !== offeredAt || Date.now() >= offeredAt + keychainDropDuration) {
+        return current;
+      }
+      const { points, tokens } = keychainPrizes[drop.prize];
+      return {
+        ...current,
+        balance: current.balance + points,
+        tokens: current.tokens + tokens,
+        keychainDrop: { ...drop, prize: null },
+      };
+    });
+  }
+
   return (
     <RewardsContext.Provider value={{
       rewards, ready, saveFailed, playground, checkGuess, revealWithoutPoints, equipPrize, hideCompanion,
       advanceRiddle, finishChallenge, spinWheel, resetPlayground,
       recordToday, claimStreakReward, buyStreakFreeze, grabClawToy, buyClawGrab, equipClawToy,
+      slideKeychain, claimKeychainDrop,
     }}>
       {children}
     </RewardsContext.Provider>
