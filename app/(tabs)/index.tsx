@@ -1,20 +1,19 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { View, StyleSheet, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import RiddleCard from '../../components/RiddleCard';
 import RiddleNavigation from '../../components/RiddleNavigation';
 import ScreenTitle from '../../components/ScreenTitle';
+import { StreakBadge } from '../../components/StreakRewards';
 import { useRiddles } from '../../hooks/useRiddles';
 import { useFavorites } from '../../hooks/useFavorites';
-import { useStreak } from '../../hooks/useStreak';
 import { useRewards } from '../../hooks/useRewards';
 import { Riddle } from '../../constants/types';
 
 export default function HomeScreen() {
   const { getDailyRiddle, getRandomRiddle, totalCount } = useRiddles();
   const { toggleFavorite, isFavorite } = useFavorites();
-  const { streak, recordToday } = useStreak();
-  const { advanceRiddle } = useRewards();
+  const { advanceRiddle, recordToday } = useRewards();
   const { top } = useSafeAreaInsets();
 
   const dailyRiddle = getDailyRiddle();
@@ -53,11 +52,7 @@ export default function HomeScreen() {
     <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={[styles.header, { paddingTop: top + 12 }]}>
         <ScreenTitle style={styles.title}>Connor's{'\n'}Riddle Maker</ScreenTitle>
-        <View style={styles.streakBox}>
-          <Text style={styles.streakEmoji}>🔥</Text>
-          <Text style={styles.streakNum}>{streak}</Text>
-          <Text style={styles.streakLabel}>day streak</Text>
-        </View>
+        <StreakBadge />
       </View>
 
       <RiddleCard
@@ -90,14 +85,4 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
   },
   title: { flexShrink: 1 },
-  streakBox: {
-    alignItems: 'center',
-    backgroundColor: '#FEF3C7',
-    borderRadius: 16,
-    padding: 12,
-    minWidth: 70,
-  },
-  streakEmoji: { fontSize: 24 },
-  streakNum: { fontSize: 24, fontWeight: '800', color: '#92400E' },
-  streakLabel: { fontSize: 10, color: '#92400E', fontWeight: '600' },
 });

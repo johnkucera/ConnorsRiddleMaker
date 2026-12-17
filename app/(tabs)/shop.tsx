@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import PrizeCard from '../../components/PrizeCard';
 import ScreenTitle from '../../components/ScreenTitle';
+import { StreakFreezeCard } from '../../components/StreakRewards';
 import { companionIds, decorationIds, riddlePoints, tokenPrizeIds } from '../../constants/Rewards';
 import { useRewards } from '../../hooks/useRewards';
 
@@ -36,6 +37,7 @@ export default function ShopScreen() {
       {saveFailed && (
         <Text accessibilityRole="alert" style={styles.error}>Your changes couldn’t be saved. Try again.</Text>
       )}
+      <View style={styles.section}><StreakFreezeCard /></View>
 
       {sections.map(({ title, ids }) => (
         <View key={title} style={styles.section}>

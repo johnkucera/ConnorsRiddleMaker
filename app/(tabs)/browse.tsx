@@ -12,7 +12,6 @@ import RiddleNavigation from '../../components/RiddleNavigation';
 import ScreenTitle from '../../components/ScreenTitle';
 import { useRiddles } from '../../hooks/useRiddles';
 import { useFavorites } from '../../hooks/useFavorites';
-import { useStreak } from '../../hooks/useStreak';
 import { useRewards } from '../../hooks/useRewards';
 import { Category, Difficulty } from '../../constants/types';
 import { categoryColors, categoryIcons } from '../../constants/Colors';
@@ -41,8 +40,7 @@ export default function BrowseScreen() {
     setDifficultyFilter,
   } = useRiddles();
   const { toggleFavorite, isFavorite } = useFavorites();
-  const { recordToday } = useStreak();
-  const { advanceRiddle } = useRewards();
+  const { advanceRiddle, recordToday } = useRewards();
   const { top } = useSafeAreaInsets();
   const cardScroll = useRef<ScrollView>(null);
   const [currentIndex, setCurrentIndex] = useState(0);

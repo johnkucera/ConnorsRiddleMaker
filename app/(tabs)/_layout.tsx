@@ -7,7 +7,6 @@ import PrizeCompanion from '../../components/PrizeCompanion';
 import ChallengeRound from '../../components/ChallengeRound';
 import { companions } from '../../constants/Rewards';
 import { RewardsProvider, useRewards } from '../../hooks/useRewards';
-import { StreakProvider } from '../../hooks/useStreak';
 
 const tabBarHeight = 85;
 
@@ -96,15 +95,13 @@ export default function TabLayout() {
   );
 
   return (
-    <StreakProvider>
-      <RewardsProvider>
-        <View style={styles.layout}>
-          {tabs}
-          <CompanionDock />
-          <ChallengeRound />
-        </View>
-      </RewardsProvider>
-    </StreakProvider>
+    <RewardsProvider>
+      <View style={styles.layout}>
+        {tabs}
+        <CompanionDock />
+        <ChallengeRound />
+      </View>
+    </RewardsProvider>
   );
 }
 

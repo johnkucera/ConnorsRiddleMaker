@@ -9,6 +9,10 @@ import { challengeInterval, challengeRiddles, challengesById } from '../constant
 import type { Riddle } from '../constants/types';
 import { matchesRiddleAnswer } from '../utils/riddleAnswers';
 import { riddleScoringId } from '../utils/riddleIdentity';
+import {
+  addStreakFreeze, claimableStreakTokens, emptyStreak, localDate, playStreakDay, readStreak, streakFreezeCost, streakMilestones,
+} from '../utils/streaks';
+import type { StreakData, StreakRewardId } from '../utils/streaks';
 import { getItem, setItem } from './storage';
 
 const STORAGE_KEY = 'riddle-rewards';
@@ -27,11 +31,13 @@ interface Rewards {
   owned: PrizeId[];
   active: DecorationId;
   companion: CompanionId | null;
+  streak: StreakData;
 }
 
 const initialRewards: Rewards = {
   balance: 0, rewardedRiddles: [], revealedRiddles: [], owned: ['classic'], active: 'classic', companion: null,
   tokens: 0, freeSpins: 0, lastSpin: null, activeChallengeId: null, riddlesUntilChallenge: null, advancedRiddles: [],
+  streak: emptyStreak,
 };
 const playgroundStart: Rewards = { ...initialRewards, balance: 3000, tokens: 10 };
 
@@ -51,6 +57,9 @@ interface RewardsContextValue {
   resetPlayground: () => Promise<UpdateStatus>;
   equipPrize: (id: PrizeId) => Promise<boolean>;
   hideCompanion: () => Promise<boolean>;
+  recordToday: () => Promise<UpdateStatus>;
+  claimStreakReward: (id: StreakRewardId) => Promise<UpdateStatus>;
+  buyStreakFreeze: () => Promise<UpdateStatus>;
 }
 
 const RewardsContext = createContext<RewardsContextValue | null>(null);
@@ -61,10 +70,24 @@ function savedIds(value: unknown): string[] {
 
 async function loadRewards(storageKey: string, fallback: Rewards): Promise<Rewards> {
   const saved = await getItem(storageKey);
-  if (!saved) return fallback;
 
   try {
-    const data = JSON.parse(saved);
+    const data = saved ? JSON.parse(saved) : null;
+    let streak = fallback.streak;
+    if (data?.streak) {
+      streak = readStreak(data.streak);
+    } else if (storageKey === STORAGE_KEY && streak === emptyStreak) {
+      const legacy = await getItem('streak');
+      if (legacy) {
+        try {
+          streak = readStreak(JSON.parse(legacy));
+        } catch {
+          // An invalid old streak should not affect the rest of the wallet.
+        }
+      }
+    }
+    if (!data) return streak === fallback.streak ? fallback : { ...fallback, streak };
+
     const savedPrizes = Array.isArray(data?.owned) ? data.owned : [];
     const owned = [...decorationIds, ...companionIds].filter(id => id === 'classic' || savedPrizes.includes(id));
     return {
@@ -81,6 +104,7 @@ async function loadRewards(storageKey: string, fallback: Rewards): Promise<Rewar
       owned,
       active: decorationIds.find(id => id === data?.active && owned.includes(id)) ?? 'classic',
       companion: companionIds.find(id => id === data?.companion && owned.includes(id)) ?? null,
+      streak,
     };
   } catch {
     return fallback;
@@ -245,10 +269,53 @@ export function RewardsProvider({ children, playground = false }: PropsWithChild
     return status === 'saved';
   }
 
+  function recordToday() {
+    const today = localDate();
+    return updateRewards(current => {
+      const streak = playStreakDay(current.streak, today);
+      return streak === current.streak ? current : { ...current, streak };
+    });
+  }
+
+  function claimStreakReward(id: StreakRewardId) {
+    const today = localDate();
+    return updateRewards(current => {
+      const { streak } = current;
+      if (id === 'tokens') {
+        const tokens = claimableStreakTokens(streak);
+        if (tokens <= 0) return current;
+        return {
+          ...current, tokens: current.tokens + tokens,
+          streak: { ...streak, claimedTokenMilestones: streak.claimedTokenMilestones + tokens },
+        };
+      }
+
+      const reward = streakMilestones.find(item => item.days === id);
+      if (!reward || streak.best < id || streak.claimedDays.includes(id)) return current;
+      const nextStreak = reward.kind === 'freeze' ? addStreakFreeze(streak, today) : streak;
+      return {
+        ...current,
+        balance: current.balance + (reward.kind === 'points' ? reward.amount : 0),
+        streak: {
+          ...nextStreak,
+          claimedDays: [...streak.claimedDays, id],
+        },
+      };
+    });
+  }
+
+  function buyStreakFreeze() {
+    const today = localDate();
+    return updateRewards(current => current.balance >= streakFreezeCost ? {
+      ...current, balance: current.balance - streakFreezeCost, streak: addStreakFreeze(current.streak, today),
+    } : current);
+  }
+
   return (
     <RewardsContext.Provider value={{
       rewards, ready, saveFailed, playground, checkGuess, revealWithoutPoints, equipPrize, hideCompanion,
       advanceRiddle, finishChallenge, spinWheel, resetPlayground,
+      recordToday, claimStreakReward, buyStreakFreeze,
     }}>
       {children}
     </RewardsContext.Provider>
